@@ -8,6 +8,16 @@ from __future__ import annotations
 from . import db
 
 RELEASES = [
+    {"version": "0.1.0-beta.72", "date": "2026-12-02",
+     "notes": ["New look: sidebar navigation and a navy glass theme replace the orb carousel and Matrix rain",
+               "The six theme colours are now accents on the new look and still switch instantly in Settings",
+               "Chat shows your messages and Lotus's answers as bubbles while answers stream in",
+               "Scan results are colour-coded by threat and warning and follow your theme",
+               "Clock and time zone picker moved to the top bar; Lotus-Lab status and update check sit at the bottom of the sidebar",
+               "Fixed: Settings > Send crash report never sent",
+               "Fixed: Test Gemini no longer freezes the window",
+               "Fixed: the chat box stayed locked after asking about your computer",
+               "Fixed: patch note dates on Windows"]},
     {"version": "0.1.0-beta.71", "date": "2026-11-15",
      "notes": ["Fixed crash reports not sending on macOS — report POST now uses certifi-backed requests (urllib had no CA certs on framework Python/frozen app)", "FormSubmit relay confirmed live"]},
     {"version": "0.1.0-beta.70", "date": "2026-11-15",

@@ -21,7 +21,8 @@ class SetupDialog(QDialog):
         layout.setSpacing(12)
 
         title = QLabel("Lotus needs a Gemini API key for its beta brain.")
-        title.setStyleSheet("font-size: 16px; font-weight: 700; color: #e9d5ff;")
+        title.setObjectName("pageTitle")
+        title.setWordWrap(True)
         layout.addWidget(title)
 
         explainer = QLabel(
@@ -29,7 +30,7 @@ class SetupDialog(QDialog):
             "It is never committed to GitHub. You can also import the key Jarvis already uses on this PC."
         )
         explainer.setWordWrap(True)
-        explainer.setStyleSheet("color: #bda9ee;")
+        explainer.setObjectName("subtitle")
         layout.addWidget(explainer)
 
         key_link = QLabel(
@@ -38,7 +39,6 @@ class SetupDialog(QDialog):
         )
         key_link.setOpenExternalLinks(True)
         key_link.setWordWrap(True)
-        key_link.setStyleSheet("color: #c4b5fd;")
         layout.addWidget(key_link)
 
         self.key_edit = QLineEdit()
@@ -58,7 +58,7 @@ class SetupDialog(QDialog):
 
         self.status = QLabel("")
         self.status.setWordWrap(True)
-        self.status.setStyleSheet("color: #a78bfa;")
+        self.status.setObjectName("thinking")
         layout.addWidget(self.status)
 
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel)
@@ -87,11 +87,16 @@ class SetupDialog(QDialog):
             return
         config.save_gemini_key(key)
         self.status.setText("Testing Gemini connection…")
+        ok = lambda reply: self.status.setText(f"Gemini answered: {reply[:80]}")
+        err = lambda exc: self.status.setText(f"Gemini test failed: {exc}")
+        window = self.parent()
+        if hasattr(window, "_run_bg"):
+            window._run_bg(ai.ping, on_ok=ok, on_err=err)
+            return
         try:
-            reply = ai.ping()
-            self.status.setText(f"Gemini answered: {reply[:80]}")
-        except Exception as exc:
-            self.status.setText(f"Gemini test failed: {exc}")
+            ok(ai.ping())
+        except Exception as exc:  # noqa: BLE001
+            err(exc)
 
     def _save(self):
         key = self.key_edit.text().strip()

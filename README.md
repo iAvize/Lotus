@@ -3,7 +3,7 @@
 Lotus is a Windows-first cybersecurity assistant built for SOC analysis, AppSec, DevSecOps, secure coding, malware awareness, and general research/help. It is currently in **public beta** and also runs from source on macOS.
 ## Beta features
 
-- Purple reactor + Matrix-rain desktop UI
+- Dark navy desktop UI with sidebar navigation and six accent colours
 - Gemini-powered chat with local conversation memory
 - SQLite memory/request/activity logs (browsable in DB tools)
 - `remember:` / `forget` memory commands

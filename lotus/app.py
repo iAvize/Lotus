@@ -9,6 +9,7 @@ from PyQt6.QtWidgets import QApplication, QSplashScreen
 
 from . import config, db, updater
 from . import crashlog
+from .ui import theme
 from .ui.main_window import MainWindow
 from .ui.setup_dialog import SetupDialog
 
@@ -18,11 +19,12 @@ def _apply_pending_update(app: QApplication) -> int:
     Shows a brief splash, hands off to the apply batch (which relaunches
     Lotus itself), and exits so the app can't be used un-updated."""
     db.log("info", "app", "staged update found — applying before launch")
+    pal = theme.current()
     pix = QPixmap(480, 160)
-    pix.fill(QColor("#130b24"))
+    pix.fill(QColor(pal["surface"]))
     splash = QSplashScreen(pix)
     splash.showMessage("Applying Lotus update…", Qt.AlignmentFlag.AlignCenter,
-                       QColor("#c4b5fd"))
+                       QColor(pal["accent_glow"]))
     splash.show()
     updater.run_pending()
     QTimer.singleShot(1500, app.quit)
@@ -36,6 +38,7 @@ def main() -> int:
     app = QApplication(sys.argv)
     app.setApplicationName("Lotus")
     app.setOrganizationName("Avize")
+    theme.set_current(config.get_setting("ui_theme") or theme.DEFAULT_THEME)
     if updater.pending_update():
         return _apply_pending_update(app)
     from .ui.splash import LotusSplash

@@ -1,7 +1,7 @@
 """Settings dialog for Lotus secrets, appearance, and integrations."""
 from __future__ import annotations
 
-from PyQt6.QtCore import QTimer, QUrl
+from PyQt6.QtCore import QUrl
 from PyQt6.QtGui import QDesktopServices
 from PyQt6.QtWidgets import (
     QCheckBox, QDialog, QDialogButtonBox, QHBoxLayout, QLabel, QLineEdit,
@@ -45,14 +45,15 @@ class SettingsDialog(QDialog):
         self.github_edit.setPlaceholderText("Stored locally — enter a new token to replace it")
         layout.addWidget(self.github_edit)
 
-        layout.addWidget(QLabel("Theme — applies instantly"))
+        layout.addWidget(QLabel("Accent colour — applies instantly"))
         theme_row = QHBoxLayout()
         for name in theme.THEME_NAMES:
             pal = theme.PALETTES[name]
             b = QPushButton(name.title())
             b.setStyleSheet(
-                f"background: {pal['accent']}; color: #ffffff; "
-                f"border: 1px solid {pal['accent_light']};")
+                f"background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 {pal['accent_from']}, "
+                f"stop:1 {pal['accent_to']}); color: {pal['on_accent']}; "
+                f"border: 1px solid {pal['accent_glow']};")
             b.clicked.connect(lambda checked=False, n=name: self._pick_theme(n))
             theme_row.addWidget(b)
         theme_row.addStretch(1)
@@ -79,7 +80,7 @@ class SettingsDialog(QDialog):
 
         self.status = QLabel("")
         self.status.setWordWrap(True)
-        self.status.setStyleSheet(f"color: {theme.current()['accent_light']};")
+        self.status.setObjectName("thinking")
         layout.addWidget(self.status)
 
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Close)
@@ -92,18 +93,24 @@ class SettingsDialog(QDialog):
         window = self.parent()
         if hasattr(window, "apply_theme"):
             window.apply_theme(name)
-        self.status.setText(f"Theme: {name}")
-        self.status.setStyleSheet(f"color: {theme.current()['accent_light']};")
+        self.status.setText(f"Accent: {name}")
         db.log("info", "settings", f"theme switched to {name}")
+
+    def _bg(self, fn, on_ok, on_err):
+        """Run slow work off the UI thread through the main window's job pump."""
+        window = self.parent()
+        if hasattr(window, "_run_bg"):
+            window._run_bg(fn, on_ok=on_ok, on_err=on_err)
+            return
+        try:
+            on_ok(fn())
+        except Exception as exc:  # noqa: BLE001
+            on_err(exc)
 
     def _email_report(self):
         self.status.setText("Sending crash report…")
-
-        def work():
-            QTimer.singleShot(0, lambda: self._report_done(report.send_report()))
-
-        import threading
-        threading.Thread(target=work, daemon=True).start()
+        self._bg(report.send_report, on_ok=self._report_done,
+                 on_err=lambda _exc: self._report_done(False))
 
     def _report_done(self, ok: bool):
         if ok:
@@ -152,11 +159,9 @@ class SettingsDialog(QDialog):
         if replacement:
             config.save_gemini_key(replacement)
         self.status.setText("Testing Gemini connection…")
-        try:
-            reply = ai.ping()
-            self.status.setText(f"Gemini answered: {reply[:80]}")
-        except Exception as exc:
-            self.status.setText(f"Gemini test failed: {exc}")
+        self._bg(ai.ping,
+                 on_ok=lambda reply: self.status.setText(f"Gemini answered: {reply[:80]}"),
+                 on_err=lambda exc: self.status.setText(f"Gemini test failed: {exc}"))
 
     def _save(self):
         gemini = self.gemini_edit.text().strip()

@@ -8,6 +8,7 @@ from PyQt6.QtGui import QColor, QPainter
 from PyQt6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from .. import __version__
+from . import theme
 from .widgets import ReactorWidget
 
 
@@ -32,16 +33,17 @@ class LotusSplash(QWidget):
         layout.addLayout(row)
         title = QLabel("LOTUS")
         title.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        title.setStyleSheet("color: #e9d5ff; font-size: 24px; font-weight: 800;"
-                            " letter-spacing: 8px;")
+        pal = theme.current()
+        title.setStyleSheet(f"color: {pal['text']}; font-size: 24px; font-weight: 800;"
+                            f" letter-spacing: 8px; font-family: {pal['font_display']};")
         layout.addWidget(title)
         sub = QLabel("cybersecurity ai · beta")
         sub.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        sub.setStyleSheet("color: #a78bfa; font-size: 11px; letter-spacing: 2px;")
+        sub.setStyleSheet(f"color: {pal['accent_glow']}; font-size: 11px; letter-spacing: 2px;")
         layout.addWidget(sub)
         ver = QLabel(f"v{__version__}")
         ver.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        ver.setStyleSheet("color: #5b4a86; font-size: 10px;")
+        ver.setStyleSheet(f"color: {pal['dim']}; font-size: 10px;")
         layout.addWidget(ver)
         layout.addStretch(1)
         self._min_ms = min_ms
@@ -49,8 +51,11 @@ class LotusSplash(QWidget):
     def paintEvent(self, event):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        p.setBrush(QColor(13, 8, 26, 246))
-        p.setPen(QColor(76, 42, 125))
+        pal = theme.current()
+        bg = QColor(pal["surface"])
+        bg.setAlpha(246)
+        p.setBrush(bg)
+        p.setPen(QColor(pal["border_strong"]))
         p.drawRoundedRect(self.rect().adjusted(1, 1, -1, -1), 18, 18)
 
     def show(self):

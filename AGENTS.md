@@ -52,7 +52,7 @@ Herdr SOC's `Lotus-Workbench`. It is where Lotus experiments on itself:
    `Lotus Beta.exe` (PyInstaller spec in the Beta folder), the `iAvize/Lotus`
    repo, and the GitHub release (tag = version.json). Tell the user which of
    these updated.
-8. New left-panel features must be registered with `_register_section` so each feature gets its own clickable panel.
+8. New app sections are pages under `lotus/ui/pages/` (subclass `pages.base.Page`) and must be registered with `MainWindow._register_section` so each one gets its own sidebar entry.
 10. Lotus stays text-chat only — no voice/verbal commands unless the user explicitly asks for them.
 11. After shipping a version, also mirror the updated app/source into
    `C:\Users\akaAv\Downloads\Lotus Beta` and `C:\Users\akaAv\Downloads\Lotus Source`
