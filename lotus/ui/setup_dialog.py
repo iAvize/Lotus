@@ -21,7 +21,7 @@ class SetupDialog(QDialog):
         layout.setSpacing(12)
 
         title = QLabel("Lotus needs a Gemini API key for its beta brain.")
-        title.setObjectName("pageTitle")
+        title.setObjectName("dialogTitle")
         title.setWordWrap(True)
         layout.addWidget(title)
 

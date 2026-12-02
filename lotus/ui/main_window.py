@@ -10,17 +10,19 @@ import queue
 import subprocess
 import sys
 import threading
+import time
 from pathlib import Path
 
-from PyQt6.QtCore import QStandardPaths, Qt, QTimer
+from PyQt6.QtCore import QEvent, QSize, QStandardPaths, Qt, QTimer
 from PyQt6.QtGui import QIcon, QKeySequence, QShortcut
 from PyQt6.QtWidgets import (
-    QApplication, QHBoxLayout, QMainWindow, QMessageBox, QProgressDialog,
-    QStackedWidget, QVBoxLayout, QWidget,
+    QApplication, QDialog, QHBoxLayout, QMainWindow, QMessageBox, QProgressDialog,
+    QPushButton, QStackedWidget, QVBoxLayout, QWidget,
 )
 
-from .. import changelog, config, db, insights, updater
-from . import theme
+from .. import changelog, config, db, insights, pinlock, updater
+from . import icons, theme
+from .lock import LockScreen, PinSetupDialog
 from .clockbox import ClockBox
 from .pages import (
     AlertsPage, AskPage, AuditPage, DashboardPage, DevboxPage, LogsPage, PatchNotesPage,
@@ -53,6 +55,9 @@ class MainWindow(QMainWindow):
         self._update_state = "checking"   # checking | current | available | error
         self._insights_busy = False
         self._insights_again = False
+        self._locked = False
+        self._patchnotes_pending = False
+        self._last_input = time.monotonic()
         self._pages: dict[str, Page] = {}
         self._section_pages: dict[str, int] = {}
         self._open_section: str | None = None
@@ -62,6 +67,13 @@ class MainWindow(QMainWindow):
         self.refresh_memories()
         QTimer.singleShot(800, self._check_update)
         QTimer.singleShot(1200, self.refresh_devbox)
+
+        app = QApplication.instance()
+        if app is not None:
+            app.installEventFilter(self)
+        self._idle_timer = QTimer(self)
+        self._idle_timer.timeout.connect(self._check_idle)
+        self._idle_timer.start(15_000)
 
     def _ensure_desktop_shortcut(self):
         if sys.platform != "win32" or not getattr(sys, "frozen", False):
@@ -136,8 +148,14 @@ class MainWindow(QMainWindow):
 
     # ── UI construction ─────────────────────────────────────────────────────
     def _build_ui(self):
+        self.root_stack = QStackedWidget()
+        self.setCentralWidget(self.root_stack)
         self.canvas = Backdrop()
-        self.setCentralWidget(self.canvas)
+        self.root_stack.addWidget(self.canvas)
+        self.lock_screen = LockScreen()
+        self.lock_screen.unlocked.connect(self._on_unlocked)
+        self.lock_screen.recovered.connect(self._on_pin_recovered)
+        self.root_stack.addWidget(self.lock_screen)
         root = QHBoxLayout(self.canvas)
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(0)
@@ -158,12 +176,23 @@ class MainWindow(QMainWindow):
         self.header.row.addStretch(1)
         self.clock_box = ClockBox()
         self.header.row.addWidget(self.clock_box)
+        self.lock_button = QPushButton()
+        self.lock_button.setObjectName("lockButton")
+        self.lock_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.lock_button.setIconSize(QSize(18, 18))
+        self.lock_button.setToolTip("Lock Lotus")
+        self.lock_button.setAccessibleName("Lock Lotus")
+        self.lock_button.clicked.connect(self.lock)
+        self.header.row.addWidget(self.lock_button)
         self.alert_bell = AlertBell()
         self.alert_bell.clicked.connect(lambda: self._show_section("alerts"))
         self.header.row.addWidget(self.alert_bell)
         self.header.add_window_buttons()
         focus = QShortcut(QKeySequence("Ctrl+K"), self)   # Cmd+K on macOS
-        focus.activated.connect(self.command_bar.focus_bar)
+        focus.activated.connect(lambda: self._locked or self.command_bar.focus_bar())
+        lock_now = QShortcut(QKeySequence("Ctrl+L"), self)  # Cmd+L on macOS
+        lock_now.activated.connect(self.lock)
+        self.refresh_lock_ui()
         right.addWidget(self.header)
 
         content = QWidget()
@@ -207,9 +236,75 @@ class MainWindow(QMainWindow):
     def page(self, key: str):
         return self._pages.get(key)
 
+    # ── PIN lock ────────────────────────────────────────────────────────────
+    def is_locked(self) -> bool:
+        return self._locked
+
+    def lock(self):
+        """Cover the window with the lock screen (only when a PIN is set)."""
+        if self._locked or not pinlock.is_enabled():
+            return
+        for _ in range(6):  # close open dialogs so nothing shows over the lock
+            dialog = QApplication.activeModalWidget()
+            if not isinstance(dialog, QDialog):
+                break
+            dialog.reject()
+            if dialog.isVisible():
+                break
+        self._locked = True
+        self.lock_screen.reset()
+        self.root_stack.setCurrentWidget(self.lock_screen)
+        db.log("info", "pinlock", "locked")
+
+    def _on_unlocked(self):
+        self._locked = False
+        self._last_input = time.monotonic()
+        self.root_stack.setCurrentWidget(self.canvas)
+        db.log("info", "pinlock", "unlocked")
+        if self._patchnotes_pending:
+            self._patchnotes_pending = False
+            QTimer.singleShot(300, self._maybe_show_patchnotes)
+
+    def _on_pin_recovered(self):
+        self._on_unlocked()
+        self.refresh_lock_ui()
+        self.refresh_insights()
+        answer = QMessageBox.question(
+            self, "PIN turned off",
+            "Your recovery code worked and the PIN is now off.\n\nSet a new PIN now?")
+        if answer == QMessageBox.StandardButton.Yes:
+            self.set_pin_dialog()
+
+    def set_pin_dialog(self) -> bool:
+        title = "Change PIN" if pinlock.is_enabled() else "Set a PIN"
+        ok = PinSetupDialog(self, title).exec() == QDialog.DialogCode.Accepted
+        self.refresh_lock_ui()
+        self.refresh_insights()
+        return ok
+
+    def refresh_lock_ui(self):
+        self.lock_button.setVisible(pinlock.is_enabled())
+        self.lock_button.setIcon(QIcon(icons.pixmap("privacy", theme.current()["text_soft"], 18)))
+
+    def eventFilter(self, obj, event):
+        if event.type() in (QEvent.Type.KeyPress, QEvent.Type.MouseButtonPress,
+                            QEvent.Type.MouseMove, QEvent.Type.Wheel):
+            self._last_input = time.monotonic()
+        return False
+
+    def _check_idle(self):
+        if self._locked or not pinlock.is_enabled():
+            return
+        minutes = pinlock.idle_minutes()
+        if minutes > 0 and time.monotonic() - self._last_input >= minutes * 60:
+            self.lock()
+
     def open_action(self, action: str):
-        """Route a dashboard/alert action: a section key, 'settings' or 'update'."""
-        if action == "settings":
+        """Route a dashboard/alert action: a section key, 'settings',
+        'update' or 'pin'."""
+        if action == "pin":
+            self.set_pin_dialog()
+        elif action == "settings":
             self._open_settings()
         elif action == "update":
             self._check_update_now()
@@ -287,6 +382,7 @@ class MainWindow(QMainWindow):
         self.setStyleSheet(theme.stylesheet(name))
         self.sidebar.apply_theme()
         self.alert_bell.apply_theme()
+        self.refresh_lock_ui()
         self.command_bar.apply_theme()
         self.canvas.update()
         for page in self._pages.values():
@@ -295,6 +391,9 @@ class MainWindow(QMainWindow):
 
     # ── Patch notes popup ───────────────────────────────────────────────────
     def _maybe_show_patchnotes(self):
+        if self._locked:
+            self._patchnotes_pending = True
+            return
         entry = changelog.unseen()
         if not entry:
             return
@@ -329,7 +428,8 @@ class MainWindow(QMainWindow):
         if info:
             db.log("info", "updater", f"update available: {info.get('version')}")
             self.update_button.setText(f"Update to {info.get('version', '')}")
-            self._on_update_clicked()
+            if not self._locked:   # otherwise the Alerts bell carries it
+                self._on_update_clicked()
 
     def _check_update_now(self):
         if self._update_info:

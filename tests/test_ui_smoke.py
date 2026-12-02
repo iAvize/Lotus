@@ -14,8 +14,9 @@ EXPECTED_SECTIONS = ["dashboard", "ask", "scan", "protected", "alerts", "logs", 
 @pytest.fixture()
 def window(tmp_path, monkeypatch):
     monkeypatch.setenv("LOTUS_DB_DIR", str(tmp_path))
-    from lotus import config
+    from lotus import config, pinlock
     monkeypatch.setattr(config, "QUARANTINE_DIR", tmp_path / "quarantine")
+    monkeypatch.setattr(pinlock, "PIN_FILE", tmp_path / "pin.json")
     from PyQt6.QtWidgets import QApplication
     app = QApplication.instance() or QApplication([])
     from lotus.ui import main_window as mw
@@ -108,3 +109,73 @@ def test_command_bar_routes(window):
     win.ask_lotus("is this file safe?", send=False)
     assert win.section_stack.currentWidget() is win.page("ask")
     assert win.page("ask").ask_input.toPlainText() == "is this file safe?"
+
+
+def test_pin_lock_and_unlock(window, monkeypatch):
+    win, app = window
+    from lotus import pinlock
+    assert not win.lock_button.isVisibleTo(win)
+    win.lock()                       # no PIN set: nothing happens
+    assert not win.is_locked()
+    code = pinlock.set_pin("2580")
+    win.refresh_lock_ui()
+    assert win.lock_button.isVisibleTo(win)
+    win.lock()
+    assert win.is_locked() and win.root_stack.currentWidget() is win.lock_screen
+    screen = win.lock_screen
+    screen.pin.setText("1111")
+    screen._try_pin()
+    assert win.is_locked() and "Wrong PIN" in screen.error.text()
+    screen.pin.setText("2580")
+    screen._try_pin()
+    assert not win.is_locked() and win.root_stack.currentWidget() is win.canvas
+
+    # idle lock
+    monkeypatch.setattr(pinlock, "idle_minutes", lambda: 1)
+    win._last_input -= 61
+    win._check_idle()
+    assert win.is_locked()
+
+    # forgotten PIN: the recovery code clears it
+    monkeypatch.setattr(win, "set_pin_dialog", lambda: False)
+    from PyQt6.QtWidgets import QMessageBox
+    monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: QMessageBox.StandardButton.No)
+    screen._mode(1)
+    screen.code.setText(code.lower())
+    screen._try_code()
+    assert not win.is_locked() and not pinlock.is_enabled()
+
+
+def test_onboarding_flow(window, monkeypatch):
+    win, app = window
+    from lotus import config, db, pinlock, startup
+    from lotus.ui import onboarding
+    saved = {}
+    monkeypatch.setattr(config, "save_gemini_key", lambda k: saved.setdefault("key", k))
+    monkeypatch.setattr(config, "is_configured", lambda: "key" in saved)
+    monkeypatch.setattr(startup, "set_enabled", lambda on: pytest.fail("start-at-login must stay opt-in"))
+    assert onboarding.needed()
+    dlg = onboarding.OnboardingDialog(win)
+    dlg._next()                                   # welcome -> key
+    dlg.key_edit.setText("AIza-test-key-0123456789")
+    dlg._next()                                   # key -> protection
+    assert saved["key"].startswith("AIza")
+    dlg.scan_choice.setCurrentIndex(1)            # every 30 minutes
+    dlg._next()                                   # protection -> PIN
+    assert db.get_setting("scan_interval_min") == "30"
+    dlg.pin_setup.first.setText("1111")
+    dlg.pin_setup.second.setText("1111")
+    dlg._next()
+    assert not pinlock.is_enabled()               # too easy, refused
+    dlg.pin_setup.first.setText("4826")
+    dlg.pin_setup.second.setText("4826")
+    dlg._next()
+    assert pinlock.is_enabled() and not dlg.next_button.isEnabled()
+    dlg.reject()                                  # can't close before the code is saved
+    assert db.get_setting(onboarding.DONE_KEY) != "1"
+    dlg.pin_setup.recovery.saved.setChecked(True)
+    assert dlg.next_button.isEnabled()
+    dlg._next()                                   # -> ready
+    assert dlg.pages.currentIndex() == 4 and "PIN lock on" in dlg.summary.text()
+    dlg._next()
+    assert db.get_setting(onboarding.DONE_KEY) == "1" and not onboarding.needed()

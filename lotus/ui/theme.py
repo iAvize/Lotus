@@ -424,6 +424,69 @@ QCheckBox {
     color: $text;
     spacing: 8px;
 }
+QFrame#lockCard, QFrame#onboardCard {
+    background: $surface;
+    border: 1px solid $border_strong;
+    border-radius: 20px;
+}
+QLabel#lockTitle, QLabel#heroTitle {
+    font-family: $font_display;
+    font-size: 22px;
+    font-weight: 600;
+}
+QLabel#heroTitle {
+    font-size: 28px;
+}
+QLabel#dialogTitle {
+    font-family: $font_display;
+    font-size: 19px;
+    font-weight: 600;
+}
+QLineEdit#pinField {
+    font-size: 18px;
+    letter-spacing: 3px;
+    padding: 9px 12px;
+}
+QLabel#recoveryCode {
+    font-family: "SF Mono", "Menlo", "Consolas", monospace;
+    font-size: 20px;
+    letter-spacing: 2px;
+    color: $accent_glow;
+    background: $input_bg;
+    border: 1px dashed $border_strong;
+    border-radius: 12px;
+    padding: 14px;
+}
+QLabel#stepDot {
+    background: $border_strong;
+    border-radius: 4px;
+    min-width: 8px;
+    max-width: 8px;
+    min-height: 8px;
+    max-height: 8px;
+}
+QLabel#stepDot[active="true"] {
+    background: $accent_glow;
+    min-width: 22px;
+    max-width: 22px;
+}
+QLabel#feature {
+    color: $text_soft;
+    padding: 2px 0px;
+}
+QPushButton#lockButton {
+    background: $surface_alt;
+    border: 1px solid $border;
+    border-radius: 12px;
+    min-width: 36px;
+    max-width: 36px;
+    min-height: 34px;
+    max-height: 34px;
+    padding: 0px;
+}
+QPushButton#lockButton:hover {
+    border: 1px solid $accent_to;
+}
 QScrollArea#plainScroll, QWidget#scrollHolder {
     background: transparent;
     border: none;

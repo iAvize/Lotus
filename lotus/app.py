@@ -3,15 +3,15 @@ from __future__ import annotations
 
 import sys
 
-from PyQt6.QtCore import Qt, QTimer
-from PyQt6.QtGui import QColor, QPixmap
-from PyQt6.QtWidgets import QApplication, QSplashScreen
+from PyQt6.QtCore import QTimer
+from PyQt6.QtWidgets import QApplication
 
-from . import config, db, updater
+from . import config, db, pinlock, updater
 from . import crashlog
-from .ui import theme
+from .ui import onboarding, theme
 from .ui.main_window import MainWindow
 from .ui.setup_dialog import SetupDialog
+from .ui.splash import LotusSplash
 
 
 def _apply_pending_update(app: QApplication) -> int:
@@ -19,13 +19,9 @@ def _apply_pending_update(app: QApplication) -> int:
     Shows a brief splash, hands off to the apply batch (which relaunches
     Lotus itself), and exits so the app can't be used un-updated."""
     db.log("info", "app", "staged update found — applying before launch")
-    pal = theme.current()
-    pix = QPixmap(480, 160)
-    pix.fill(QColor(pal["surface"]))
-    splash = QSplashScreen(pix)
-    splash.showMessage("Applying Lotus update…", Qt.AlignmentFlag.AlignCenter,
-                       QColor(pal["accent_glow"]))
+    splash = LotusSplash(message="Applying update…")
     splash.show()
+    app.processEvents()
     updater.run_pending()
     QTimer.singleShot(1500, app.quit)
     app.exec()
@@ -41,16 +37,22 @@ def main() -> int:
     theme.set_current(config.get_setting("ui_theme") or theme.DEFAULT_THEME)
     if updater.pending_update():
         return _apply_pending_update(app)
-    from .ui.splash import LotusSplash
     splash = LotusSplash()
     splash.show()
     app.processEvents()
+    lock_at_launch = pinlock.is_enabled()   # a PIN set during onboarding doesn't lock right away
     window = MainWindow()
-    if not config.is_configured():
+    if onboarding.needed():
+        splash.close()  # the splash stays on top; don't hide the welcome flow behind it
+        onboarding.OnboardingDialog(window).exec()
+    elif not config.is_configured():
+        splash.close()
         SetupDialog(window).exec()
+    if lock_at_launch:
+        window.lock()
     window.show()
     splash.finish(window)
-    from PyQt6.QtCore import QTimer
+    window.refresh_lock_ui()
     QTimer.singleShot(600, window._maybe_show_patchnotes)
     code = app.exec()
     db.log("info", "app", "Lotus closed")

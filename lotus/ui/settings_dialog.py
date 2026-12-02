@@ -4,12 +4,19 @@ from __future__ import annotations
 from PyQt6.QtCore import QUrl
 from PyQt6.QtGui import QDesktopServices
 from PyQt6.QtWidgets import (
-    QCheckBox, QDialog, QDialogButtonBox, QHBoxLayout, QLabel, QLineEdit,
+    QCheckBox, QComboBox, QDialog, QDialogButtonBox, QHBoxLayout, QLabel, QLineEdit,
     QMessageBox, QPushButton, QVBoxLayout,
 )
 
-from .. import ai, config, crashlog, db, report, startup
+from .. import ai, config, crashlog, db, pinlock, report, startup
 from . import theme
+
+
+def _section(text: str) -> QLabel:
+    label = QLabel(text.upper())
+    label.setObjectName("section")
+    label.setContentsMargins(0, 8, 0, 0)
+    return label
 
 
 class SettingsDialog(QDialog):
@@ -20,10 +27,14 @@ class SettingsDialog(QDialog):
         self.setModal(True)
 
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(24, 24, 24, 24)
-        layout.setSpacing(12)
+        layout.setContentsMargins(26, 24, 26, 22)
+        layout.setSpacing(10)
 
-        layout.addWidget(QLabel("Gemini API key"))
+        title = QLabel("Settings")
+        title.setObjectName("dialogTitle")
+        layout.addWidget(title)
+
+        layout.addWidget(_section("Gemini API key"))
         self.gemini_edit = QLineEdit()
         self.gemini_edit.setEchoMode(QLineEdit.EchoMode.Password)
         self.gemini_edit.setPlaceholderText("Stored locally — enter a new key to replace it")
@@ -39,13 +50,13 @@ class SettingsDialog(QDialog):
         gemini_row.addStretch(1)
         layout.addLayout(gemini_row)
 
-        layout.addWidget(QLabel("GitHub token (optional, for private repo scans)"))
+        layout.addWidget(_section("GitHub token (optional, for private repo scans)"))
         self.github_edit = QLineEdit()
         self.github_edit.setEchoMode(QLineEdit.EchoMode.Password)
         self.github_edit.setPlaceholderText("Stored locally — enter a new token to replace it")
         layout.addWidget(self.github_edit)
 
-        layout.addWidget(QLabel("Accent colour — applies instantly"))
+        layout.addWidget(_section("Accent colour (applies instantly)"))
         theme_row = QHBoxLayout()
         for name in theme.THEME_NAMES:
             pal = theme.PALETTES[name]
@@ -59,10 +70,40 @@ class SettingsDialog(QDialog):
         theme_row.addStretch(1)
         layout.addLayout(theme_row)
 
+        layout.addWidget(_section("Security"))
+        pin_row = QHBoxLayout()
+        self.pin_state = QLabel("")
+        self.pin_state.setObjectName("subtitle")
+        self.pin_state.setWordWrap(True)
+        pin_row.addWidget(self.pin_state, 1)
+        self.pin_button = QPushButton("Set PIN")
+        self.pin_button.clicked.connect(self._set_pin)
+        self.pin_off_button = QPushButton("Turn off")
+        self.pin_off_button.clicked.connect(self._pin_off)
+        pin_row.addWidget(self.pin_button)
+        pin_row.addWidget(self.pin_off_button)
+        layout.addLayout(pin_row)
+        idle_row = QHBoxLayout()
+        idle_label = QLabel("Lock after idle")
+        idle_label.setObjectName("subtitle")
+        idle_row.addWidget(idle_label)
+        self.idle_choice = QComboBox()
+        for mins in pinlock.IDLE_CHOICES:
+            self.idle_choice.addItem("Never (only at launch)" if mins == 0 else f"{mins} minutes", mins)
+        current = pinlock.idle_minutes()
+        self.idle_choice.setCurrentIndex(max(0, self.idle_choice.findData(current)))
+        self.idle_choice.currentIndexChanged.connect(self._set_idle)
+        idle_row.addWidget(self.idle_choice)
+        idle_row.addStretch(1)
+        layout.addLayout(idle_row)
+        self._refresh_pin()
+
         self.startup_check = QCheckBox(startup.checkbox_label())
         self.startup_check.setChecked(startup.is_enabled())
         self.startup_check.toggled.connect(self._toggle_startup)
         layout.addWidget(self.startup_check)
+
+        layout.addWidget(_section("Support"))
 
         report_row = QHBoxLayout()
         email_report_btn = QPushButton("Send crash report")
@@ -88,6 +129,48 @@ class SettingsDialog(QDialog):
         buttons.accepted.connect(self._save)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
+
+    # ── PIN lock ────────────────────────────────────────────────────────────
+    def _refresh_pin(self):
+        on = pinlock.is_enabled()
+        self.pin_state.setText(
+            "PIN lock is on. Lotus asks for it at launch and after the idle time below."
+            if on else "No PIN set. Anyone at this computer can open Lotus.")
+        self.pin_button.setText("Change PIN" if on else "Set PIN")
+        self.pin_off_button.setVisible(on)
+        self.idle_choice.setEnabled(on)
+
+    def _verify_pin(self, reason: str) -> bool:
+        from .lock import PinVerifyDialog
+        return PinVerifyDialog(self, reason).exec() == QDialog.DialogCode.Accepted
+
+    def _set_pin(self):
+        if pinlock.is_enabled() and not self._verify_pin("Enter your current PIN to change it."):
+            return
+        window = self.parent()
+        if hasattr(window, "set_pin_dialog"):
+            window.set_pin_dialog()
+        else:
+            from .lock import PinSetupDialog
+            PinSetupDialog(self).exec()
+        self._refresh_pin()
+
+    def _pin_off(self):
+        if not self._verify_pin("Enter your current PIN to turn the lock off."):
+            return
+        pinlock.clear_pin()
+        window = self.parent()
+        if hasattr(window, "refresh_lock_ui"):
+            window.refresh_lock_ui()
+            window.refresh_insights()
+        self.status.setText("PIN lock turned off.")
+        self._refresh_pin()
+
+    def _set_idle(self, _i: int):
+        pinlock.set_idle_minutes(int(self.idle_choice.currentData() or 0))
+        window = self.parent()
+        if hasattr(window, "refresh_insights"):
+            window.refresh_insights()
 
     def _pick_theme(self, name: str):
         window = self.parent()

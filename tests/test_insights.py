@@ -8,8 +8,9 @@ import pytest
 @pytest.fixture()
 def env(tmp_path, monkeypatch):
     monkeypatch.setenv("LOTUS_DB_DIR", str(tmp_path))
-    from lotus import config, insights, startup
+    from lotus import config, insights, pinlock, startup
     monkeypatch.setattr(config, "QUARANTINE_DIR", tmp_path / "quarantine")
+    monkeypatch.setattr(pinlock, "PIN_FILE", tmp_path / "pin.json")
     monkeypatch.setattr(startup, "is_enabled", lambda: False)
     return insights, tmp_path
 
@@ -22,6 +23,7 @@ def test_fresh_install_is_empty(env):
     assert all(d["files"] == 0 for d in snap["series"]) and len(snap["series"]) == 7
     checks = {c["key"]: c["on"] for c in snap["protections"]}
     assert checks["updated"] is True and checks["recent_scan"] is False and checks["no_threats"] is True
+    assert checks["pin"] is False and len(checks) == 7
 
 
 def test_quarantine_and_alerts(env):

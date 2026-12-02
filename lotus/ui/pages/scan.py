@@ -225,6 +225,15 @@ class ScanPage(Page):
         col.addWidget(widget)
         return box
 
+    def set_schedule(self, mins: int):
+        """Pick an auto-scan interval (used by onboarding)."""
+        index = self.scan_schedule.findData(int(mins))
+        if index >= 0:
+            if index == self.scan_schedule.currentIndex():
+                self._apply_scan_schedule(index)
+            else:
+                self.scan_schedule.setCurrentIndex(index)
+
     def _apply_scan_schedule(self, _i: int):
         mins = int(self.scan_schedule.currentData() or 0)
         db.set_setting("scan_interval_min", str(mins))

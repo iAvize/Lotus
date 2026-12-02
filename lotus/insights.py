@@ -13,7 +13,7 @@ import re
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from . import config, db, startup
+from . import config, db, pinlock, startup
 
 ALERT_DAYS = 14
 _DISMISSED_KEY = "alerts_dismissed"
@@ -175,7 +175,7 @@ def quarantine_items() -> list[dict]:
 # ── Protections ─────────────────────────────────────────────────────────────
 def protections(update_state: str = "checking") -> list[dict]:
     """Each check: key, label, on (True/False/None when unknown), detail, action.
-    `action` is the section (or 'settings') that turns it on."""
+    `action` is the section (or 'settings' / 'update' / 'pin') that turns it on."""
     last = last_folder_scan()
     last_dt = parse_time(last["created"]) if last else None
     recent = bool(last_dt and datetime.now(last_dt.tzinfo) - last_dt <= timedelta(hours=24))
@@ -202,7 +202,20 @@ def protections(update_state: str = "checking") -> list[dict]:
          "detail": f"Every {interval} minutes" if interval else "Turn it on in Scan", "action": "scan"},
         {"key": "startup", "label": "Starts at login", "on": at_login,
          "detail": "Auto-scan keeps running" if at_login else "Turn it on in Settings", "action": "settings"},
+        _pin_check(),
     ]
+
+
+def _pin_check() -> dict:
+    on = pinlock.is_enabled()
+    idle = pinlock.idle_minutes()
+    if not on:
+        detail = "Set one to lock Lotus when you step away"
+    elif idle:
+        detail = f"Locks at launch and after {idle} minutes idle"
+    else:
+        detail = "Locks at launch"
+    return {"key": "pin", "label": "PIN lock on", "on": on, "detail": detail, "action": "pin"}
 
 
 # ── Alerts ──────────────────────────────────────────────────────────────────
