@@ -76,3 +76,15 @@ def launch_gate(page: QVBoxLayout, desc: str):
     page.addStretch(1)
     page.addWidget(card)
     page.addStretch(2)
+
+
+def clear_layout(layout):
+    """Remove and delete every widget (and nested layout) in a layout."""
+    while layout.count():
+        item = layout.takeAt(0)
+        widget = item.widget()
+        if widget is not None:
+            widget.setParent(None)
+            widget.deleteLater()
+        elif item.layout() is not None:
+            clear_layout(item.layout())

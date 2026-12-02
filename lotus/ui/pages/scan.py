@@ -15,7 +15,7 @@ from PyQt6.QtWidgets import (
     QTextBrowser, QVBoxLayout, QWidget,
 )
 
-from ... import config, db, github, scanner
+from ... import ai, config, db, github, scanner
 from .. import theme
 from .base import Page
 
@@ -190,9 +190,22 @@ class ScanPage(Page):
         self.scan_details.setPlaceholderText("Scan results appear here.")
         self.body.addWidget(self.scan_details, 1)
 
+        self.explain_view = QTextBrowser()
+        self.explain_view.setOpenExternalLinks(True)
+        self.explain_view.setMinimumHeight(120)
+        self.explain_view.hide()
+        self.body.addWidget(self.explain_view, 1)
+
+        status_row = QHBoxLayout()
         self.scan_status = QLabel("no viruses detected")
         self.scan_status.setObjectName("status")
-        self.body.addWidget(self.scan_status)
+        status_row.addWidget(self.scan_status, 1)
+        self.explain_button = QPushButton("Explain these results")
+        self.explain_button.setToolTip("Lotus explains the findings in plain English and suggests safe next steps.")
+        self.explain_button.setEnabled(False)
+        self.explain_button.clicked.connect(self.explain_results)
+        status_row.addWidget(self.explain_button)
+        self.body.addLayout(status_row)
 
         self._scan_timer = QTimer(self)
         self._scan_timer.timeout.connect(self._scan_tick)
@@ -251,6 +264,8 @@ class ScanPage(Page):
                 QMessageBox.warning(self, "Scan target", "Choose a scan target first.")
                 return
         self.scan_button.setEnabled(False)
+        self.explain_button.setEnabled(False)
+        self.explain_view.hide()
         self.scan_status.setText("Scanning…")
         self.scan_details.setHtml("<i>Scanning…</i>")
 
@@ -270,14 +285,41 @@ class ScanPage(Page):
         else:
             self.scan_status.setText(str(report.get("final_status") or report.get("initial_status") or "scan complete"))
         self.scan_details.setHtml(scan_report_html(report))
+        self.explain_button.setEnabled(True)
         self.win.refresh_logs()
+        self.win.refresh_insights()
 
     def _on_scan_error(self, exc: Exception):
         self.scan_button.setEnabled(True)
         self._last_report, self._last_error = None, str(exc)
         self.scan_status.setText("scan failed")
+        db.log("error", "scanner", f"scan failed: {exc}")
         self._render_error()
         self.win.refresh_logs()
+        self.win.refresh_insights()
+
+    def explain_results(self):
+        """Plain-English explanation of the last report (fixed professional
+        prompt; personality never applies to scan results)."""
+        report = self._last_report
+        if not report:
+            return
+        self.explain_button.setEnabled(False)
+        self.explain_button.setText("Explaining…")
+        self.explain_view.show()
+        self.explain_view.setPlainText("Lotus is reading the report…")
+
+        def done(text: str):
+            self.explain_button.setText("Explain these results")
+            self.explain_button.setEnabled(True)
+            self.explain_view.setMarkdown(text)
+
+        def failed(exc: Exception):
+            self.explain_button.setText("Explain these results")
+            self.explain_button.setEnabled(True)
+            self.explain_view.setPlainText(f"Couldn't explain the results: {exc}")
+
+        self.win._run_bg(lambda: ai.explain_scan(report), on_ok=done, on_err=failed)
 
     def _render_error(self):
         pal = theme.current()

@@ -424,6 +424,78 @@ QCheckBox {
     color: $text;
     spacing: 8px;
 }
+QScrollArea#plainScroll, QWidget#scrollHolder {
+    background: transparent;
+    border: none;
+}
+QFrame#tile {
+    background: $surface_alt;
+    border: 1px solid $border;
+    border-radius: 14px;
+}
+QLabel#statValue {
+    font-family: $font_display;
+    font-size: 26px;
+    font-weight: 600;
+}
+QLabel#statLabel, QLabel#cardHint {
+    color: $muted;
+    font-size: 12px;
+}
+QLabel#cardTitle {
+    font-family: $font_display;
+    font-size: 15px;
+    font-weight: 600;
+}
+QLabel#emptyState {
+    color: $dim;
+    padding: 18px 0px;
+}
+QFrame#alertCard {
+    background: $surface;
+    border: 1px solid $border;
+    border-left: 3px solid $info;
+    border-radius: 12px;
+}
+QFrame#alertCard[level="warning"] {
+    border-left: 3px solid $warning;
+}
+QFrame#alertCard[level="danger"] {
+    border-left: 3px solid $danger_strong;
+    background: $danger_bg;
+}
+QLineEdit#commandBar {
+    background: $surface_alt;
+    border: 1px solid $border;
+    border-radius: 12px;
+    padding: 7px 12px;
+    min-width: 280px;
+    color: $text;
+}
+QLineEdit#commandBar:focus {
+    border: 1px solid $accent_to;
+}
+QPushButton#bellButton {
+    background: $surface_alt;
+    border: 1px solid $border;
+    border-radius: 12px;
+    min-width: 36px;
+    max-width: 36px;
+    min-height: 34px;
+    max-height: 34px;
+    padding: 0px;
+}
+QPushButton#bellButton:hover {
+    border: 1px solid $accent_to;
+}
+QLabel#badge {
+    background: $danger_badge_bg;
+    color: $on_accent;
+    border-radius: 8px;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 0px 5px;
+}
 """)
 
 

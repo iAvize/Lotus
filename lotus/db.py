@@ -279,3 +279,43 @@ def recent_scans(limit: int = 100) -> list[dict]:
             (int(limit),),
         ).fetchall()
     return [dict(r) for r in rows]
+
+
+def scans_since(since_iso: str) -> list[dict]:
+    """Scans recorded at or after a UTC ISO timestamp, oldest first (no report body)."""
+    with _lock, _conn() as conn:
+        rows = conn.execute(
+            "SELECT id, created, target, kind, files_scanned, threats, cleaned FROM scans "
+            "WHERE created >= ? ORDER BY id ASC",
+            (since_iso,),
+        ).fetchall()
+    return [dict(r) for r in rows]
+
+
+def scan_reports(kind: str = "folder", min_cleaned: int = 0, limit: int = 200) -> list[dict]:
+    """Recent scans of one kind with their stored report JSON (may be truncated)."""
+    with _lock, _conn() as conn:
+        rows = conn.execute(
+            "SELECT id, created, target, threats, cleaned, report FROM scans "
+            "WHERE kind=? AND cleaned >= ? ORDER BY id DESC LIMIT ?",
+            (kind, int(min_cleaned), int(limit)),
+        ).fetchall()
+    return [dict(r) for r in rows]
+
+
+def logs_since(since_iso: str, levels: tuple[str, ...] = (), sources: tuple[str, ...] = (),
+               limit: int = 500) -> list[dict]:
+    """Log rows newer than a UTC ISO timestamp, optionally filtered, newest first."""
+    query = "SELECT id, created, level, source, message FROM logs WHERE created >= ?"
+    params: list = [since_iso]
+    if levels:
+        query += f" AND level IN ({','.join('?' * len(levels))})"
+        params.extend(levels)
+    if sources:
+        query += f" AND source IN ({','.join('?' * len(sources))})"
+        params.extend(sources)
+    query += " ORDER BY id DESC LIMIT ?"
+    params.append(int(limit))
+    with _lock, _conn() as conn:
+        rows = conn.execute(query, params).fetchall()
+    return [dict(r) for r in rows]

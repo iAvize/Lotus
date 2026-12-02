@@ -264,6 +264,50 @@ def _ddg_answer(query: str) -> str:
     return "\n".join(lines).strip()
 
 
+EXPLAIN_PROMPT = """You are Lotus, a cybersecurity assistant, explaining a local scan report to the person who ran it.
+
+Write in a calm, fixed, professional tone (no persona, no jokes). Use short plain-English sections:
+1. Summary: one or two sentences on what the scan found.
+2. What each finding means: group similar findings; say what the pattern usually indicates and how serious it is.
+3. What to do next: concrete, safe steps. Quarantined files are already isolated and nothing was deleted.
+
+Rules: only describe what is in the report; never claim to have scanned, removed or fixed anything; say when something is likely a false positive; never suggest disabling security tools."""
+
+
+def explain_scan(report: dict) -> str:
+    """Plain-English explanation of a scan report. Uses a fixed professional
+    prompt with no personality or memories (scan results stay neutral)."""
+    import json
+
+    api_key = config.get_gemini_key()
+    if not api_key:
+        raise RuntimeError("Gemini API key is not configured. Open Settings and add your key.")
+    slim = dict(report)
+    slim["findings"] = list(report.get("findings", []))[:40]
+    prompt = "Scan report (JSON):\n" + json.dumps(slim, ensure_ascii=False, default=str)[:24000]
+    cfg = {"system_instruction": EXPLAIN_PROMPT, "temperature": 0.2, "max_output_tokens": 1400}
+    client = _client(api_key, 60_000)
+    errors: list[str] = []
+    for model in MODEL_LADDER:
+        try:
+            response = _backend_call(client, model, prompt, cfg)
+            try:
+                um = getattr(response, "usage_metadata", None)
+                if um and getattr(um, "total_token_count", None):
+                    usage.record_tokens(int(um.total_token_count), model)
+            except Exception:
+                pass
+            text = _response_text(response)
+            if text:
+                db.log("info", "ai", f"scan explained by {model}")
+                return text
+            errors.append(f"{model}: empty response")
+        except Exception as exc:
+            errors.append(f"{model}: {type(exc).__name__}: {exc}")
+            db.log("warning", "ai", f"Gemini model {model} failed: {type(exc).__name__}")
+    raise RuntimeError("Gemini could not explain the scan. " + " | ".join(errors[-3:]))
+
+
 def ping() -> str:
     """Cheap connectivity check used by setup/settings."""
     text, _model = _generate("Reply with exactly: ok", timeout_ms=20_000)

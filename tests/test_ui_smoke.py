@@ -7,13 +7,15 @@ import pytest
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-EXPECTED_SECTIONS = ["ask", "scan", "logs", "devbox", "audit", "privacy",
-                     "personality", "patchnotes", "report"]
+EXPECTED_SECTIONS = ["dashboard", "ask", "scan", "protected", "alerts", "logs", "devbox",
+                     "audit", "privacy", "personality", "patchnotes", "report"]
 
 
 @pytest.fixture()
 def window(tmp_path, monkeypatch):
     monkeypatch.setenv("LOTUS_DB_DIR", str(tmp_path))
+    from lotus import config
+    monkeypatch.setattr(config, "QUARANTINE_DIR", tmp_path / "quarantine")
     from PyQt6.QtWidgets import QApplication
     app = QApplication.instance() or QApplication([])
     from lotus.ui import main_window as mw
@@ -70,3 +72,39 @@ def test_os_question_reenables_input(window, monkeypatch):
     ask.send_question()
     assert "OS: test" in ask.chat_view.toPlainText()
     assert ask.ask_input.isEnabled()
+
+
+def _drain(win, app, rounds=60):
+    import time
+    for _ in range(rounds):
+        app.processEvents()
+        win._poll_jobs()
+        if not win._jobs:
+            return
+        time.sleep(0.02)
+
+
+def test_dashboard_empty_state_has_no_fake_numbers(window):
+    win, app = window
+    assert win.section_stack.currentWidget() is win.page("dashboard")
+    win.refresh_insights()
+    _drain(win, app)
+    dash = win.page("dashboard")
+    assert dash.tile_files.value.text() == "0"
+    assert dash.tile_quarantine.value.text() == "0"
+    assert dash.chart_empty.isVisibleTo(dash) and not dash.chart.isVisibleTo(dash)
+    assert win.alert_bell.badge.isHidden()
+
+
+def test_command_bar_routes(window):
+    win, app = window
+    win._on_command("Alerts", "alerts")
+    assert win.section_stack.currentWidget() is win.page("alerts")
+    win.command_bar.setText("protected files")
+    seen = []
+    win.command_bar.submitted.connect(lambda t, k: seen.append(k))
+    win.command_bar._submit()
+    assert seen == ["protected"]
+    win.ask_lotus("is this file safe?", send=False)
+    assert win.section_stack.currentWidget() is win.page("ask")
+    assert win.page("ask").ask_input.toPlainText() == "is this file safe?"

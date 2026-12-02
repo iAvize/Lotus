@@ -13,22 +13,22 @@ import threading
 from pathlib import Path
 
 from PyQt6.QtCore import QStandardPaths, Qt, QTimer
-from PyQt6.QtGui import QIcon
+from PyQt6.QtGui import QIcon, QKeySequence, QShortcut
 from PyQt6.QtWidgets import (
     QApplication, QHBoxLayout, QMainWindow, QMessageBox, QProgressDialog,
     QStackedWidget, QVBoxLayout, QWidget,
 )
 
-from .. import changelog, config, db, updater
+from .. import changelog, config, db, insights, updater
 from . import theme
 from .clockbox import ClockBox
 from .pages import (
-    AskPage, AuditPage, DevboxPage, LogsPage, PatchNotesPage, PersonalityPage,
-    PrivacyPage, ReportPage, ScanPage,
+    AlertsPage, AskPage, AuditPage, DashboardPage, DevboxPage, LogsPage, PatchNotesPage,
+    PersonalityPage, PrivacyPage, ProtectedPage, ReportPage, ScanPage,
 )
 from .pages.base import Page
 from .settings_dialog import SettingsDialog
-from .shell import Backdrop, Sidebar, TopBar
+from .shell import AlertBell, Backdrop, CommandBar, Sidebar, TopBar
 
 
 class MainWindow(QMainWindow):
@@ -50,6 +50,9 @@ class MainWindow(QMainWindow):
         self._poll_timer.start(100)
 
         self._update_info = None
+        self._update_state = "checking"   # checking | current | available | error
+        self._insights_busy = False
+        self._insights_again = False
         self._pages: dict[str, Page] = {}
         self._section_pages: dict[str, int] = {}
         self._open_section: str | None = None
@@ -149,10 +152,18 @@ class MainWindow(QMainWindow):
         right.setContentsMargins(0, 0, 0, 0)
         right.setSpacing(0)
         self.header = TopBar(self)
+        self.command_bar = CommandBar()
+        self.command_bar.submitted.connect(self._on_command)
+        self.header.row.addWidget(self.command_bar)
+        self.header.row.addStretch(1)
         self.clock_box = ClockBox()
         self.header.row.addWidget(self.clock_box)
-        self.header.row.addStretch(1)
+        self.alert_bell = AlertBell()
+        self.alert_bell.clicked.connect(lambda: self._show_section("alerts"))
+        self.header.row.addWidget(self.alert_bell)
         self.header.add_window_buttons()
+        focus = QShortcut(QKeySequence("Ctrl+K"), self)   # Cmd+K on macOS
+        focus.activated.connect(self.command_bar.focus_bar)
         right.addWidget(self.header)
 
         content = QWidget()
@@ -163,7 +174,8 @@ class MainWindow(QMainWindow):
         right.addWidget(content, 1)
         root.addLayout(right, 1)
 
-        for page_cls in (AskPage, ScanPage, LogsPage, DevboxPage, AuditPage, PrivacyPage, PersonalityPage):
+        for page_cls in (DashboardPage, AskPage, ScanPage, ProtectedPage, AlertsPage, LogsPage,
+                         DevboxPage, AuditPage, PrivacyPage, PersonalityPage):
             page = page_cls(self)
             self._register_section(page.key, page.title, page, page.group, page.icon)
         self.sidebar.add_action("settings", "Settings", self._open_settings)
@@ -171,7 +183,9 @@ class MainWindow(QMainWindow):
             page = page_cls(self)
             self._register_section(page.key, page.title, page, page.group, page.icon)
 
-        self._show_section("ask")
+        self.command_bar.set_sections(
+            [(self._pages[k].title, k) for k in self._section_pages] + [("Settings", "settings")])
+        self._show_section("dashboard")
 
     def _register_section(self, key: str, title: str, page: QWidget,
                           group: str = "main", icon_name: str = ""):
@@ -193,7 +207,58 @@ class MainWindow(QMainWindow):
     def page(self, key: str):
         return self._pages.get(key)
 
+    def open_action(self, action: str):
+        """Route a dashboard/alert action: a section key, 'settings' or 'update'."""
+        if action == "settings":
+            self._open_settings()
+        elif action == "update":
+            self._check_update_now()
+        else:
+            self._show_section(action)
+
+    def ask_lotus(self, text: str, send: bool = True):
+        """Open Ask Lotus with text in the input (and send it if asked)."""
+        ask = self._pages.get("ask")
+        if not ask:
+            return
+        self._show_section("ask")
+        ask.ask_input.setPlainText(text)
+        ask.ask_input.setFocus()
+        if send and ask.send_button.isEnabled():
+            ask.send_question()
+
+    def _on_command(self, text: str, key: str):
+        if key:
+            self.open_action(key)
+        elif text.strip():
+            self.ask_lotus(text.strip(), send=True)
+
     # ── Cross-page refreshes ────────────────────────────────────────────────
+    def refresh_insights(self):
+        """Recompute dashboard facts and alerts off the UI thread."""
+        if self._insights_busy:
+            self._insights_again = True
+            return
+        self._insights_busy = True
+        state, info = self._update_state, self._update_info
+
+        def done(data):
+            self._insights_busy = False
+            self.alert_bell.set_count(len(data["alerts"]))
+            if "dashboard" in self._pages:
+                self._pages["dashboard"].render(data)
+            if "alerts" in self._pages:
+                self._pages["alerts"].render(data["alerts"])
+            if self._insights_again:
+                self._insights_again = False
+                self.refresh_insights()
+
+        def failed(exc):
+            self._insights_busy = False
+            db.log("warning", "ui", f"dashboard refresh failed: {exc}")
+
+        self._run_bg(lambda: insights.snapshot(state, info), on_ok=done, on_err=failed)
+
     def refresh_logs(self):
         logs = self._pages.get("logs")
         if logs:
@@ -221,6 +286,8 @@ class MainWindow(QMainWindow):
         config.save_setting("ui_theme", name)
         self.setStyleSheet(theme.stylesheet(name))
         self.sidebar.apply_theme()
+        self.alert_bell.apply_theme()
+        self.command_bar.apply_theme()
         self.canvas.update()
         for page in self._pages.values():
             if hasattr(page, "apply_theme"):
@@ -247,11 +314,18 @@ class MainWindow(QMainWindow):
         self._run_bg(
             lambda: updater.check_for_update(),
             on_ok=self._on_update_check,
-            on_err=lambda exc: db.log("warning", "updater", f"update check failed: {exc}"),
+            on_err=self._on_update_check_failed,
         )
+
+    def _on_update_check_failed(self, exc):
+        self._update_state = "error"
+        db.log("warning", "updater", f"update check failed: {exc}")
+        self.refresh_insights()
 
     def _on_update_check(self, info):
         self._update_info = info
+        self._update_state = "available" if info else "current"
+        self.refresh_insights()
         if info:
             db.log("info", "updater", f"update available: {info.get('version')}")
             self.update_button.setText(f"Update to {info.get('version', '')}")
@@ -269,6 +343,8 @@ class MainWindow(QMainWindow):
             self.update_button.setText(
                 f"Update to {info.get('version', '')}" if info else "Check for updates")
             self._update_info = info
+            self._update_state = "available" if info else "current"
+            self.refresh_insights()
             if info:
                 self._on_update_clicked()
             else:
@@ -279,6 +355,8 @@ class MainWindow(QMainWindow):
         def err(exc):
             self.update_button.setEnabled(True)
             self.update_button.setText("Check for updates")
+            self._update_state = "error"
+            self.refresh_insights()
             db.log("warning", "updater", f"update check failed: {exc}")
             QMessageBox.warning(self, "Check for updates",
                                 f"Couldn't check for updates: {exc}")

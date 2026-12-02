@@ -5,10 +5,13 @@ MainWindow._register_section(); this module only draws and routes clicks.
 """
 from __future__ import annotations
 
-from PyQt6.QtCore import QPointF, Qt, pyqtSignal
-from PyQt6.QtGui import QColor, QPainter, QPen, QRadialGradient
+import sys
+
+from PyQt6.QtCore import QPointF, QSize, QStringListModel, Qt, pyqtSignal
+from PyQt6.QtGui import QAction, QColor, QIcon, QPainter, QPen, QRadialGradient
 from PyQt6.QtWidgets import (
-    QFrame, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QVBoxLayout, QWidget,
+    QCompleter, QFrame, QHBoxLayout, QLabel, QLineEdit, QPushButton, QSizePolicy,
+    QVBoxLayout, QWidget,
 )
 
 from .. import __version__
@@ -221,6 +224,99 @@ class TopBar(QFrame):
         else:
             self._win.showMaximized()
         super().mouseDoubleClickEvent(event)
+
+
+class CommandBar(QLineEdit):
+    """Top-bar search: type a section name to jump there, or anything else to
+    ask Lotus. Emits submitted(text, section_key) — key is "" for a question."""
+
+    submitted = pyqtSignal(str, str)
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setObjectName("commandBar")
+        shortcut = "⌘K" if sys.platform == "darwin" else "Ctrl+K"
+        self.setPlaceholderText(f"Search sections or ask Lotus   {shortcut}")
+        self.setAccessibleName("Search sections or ask Lotus")
+        self._sections: dict[str, str] = {}
+        self._icon_action = QAction(self)
+        self.addAction(self._icon_action, QLineEdit.ActionPosition.LeadingPosition)
+        self._model = QStringListModel(self)
+        completer = QCompleter(self._model, self)
+        completer.setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
+        completer.setFilterMode(Qt.MatchFlag.MatchContains)
+        completer.activated.connect(self._on_completion)
+        self.setCompleter(completer)
+        self.returnPressed.connect(self._submit)
+        self.apply_theme()
+
+    def set_sections(self, pairs: list[tuple[str, str]]):
+        self._sections = {title.lower(): key for title, key in pairs}
+        self._model.setStringList([title for title, _ in pairs])
+
+    def focus_bar(self):
+        self.setFocus(Qt.FocusReason.ShortcutFocusReason)
+        self.selectAll()
+
+    def _on_completion(self, text: str):
+        key = self._sections.get(text.lower())
+        if key:
+            self.clear()
+            self.submitted.emit(text, key)
+
+    def _submit(self):
+        popup = self.completer().popup()
+        if popup is not None and popup.isVisible():
+            return  # the completer's activated signal handles it
+        text = self.text().strip()
+        if not text:
+            return
+        self.clear()
+        self.submitted.emit(text, self._sections.get(text.lower(), ""))
+
+    def keyPressEvent(self, event):
+        if event.key() == Qt.Key.Key_Escape:
+            self.clear()
+            self.clearFocus()
+            return
+        super().keyPressEvent(event)
+
+    def apply_theme(self):
+        self._icon_action.setIcon(QIcon(icons.pixmap("search", theme.current()["muted"], 16)))
+
+
+class AlertBell(QPushButton):
+    """Bell button with a count badge for open alerts."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setObjectName("bellButton")
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setIconSize(QSize(18, 18))
+        self.badge = QLabel(self)
+        self.badge.setObjectName("badge")
+        self.badge.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.badge.hide()
+        self.set_count(0)
+        self.apply_theme()
+
+    def set_count(self, n: int):
+        self._count = n
+        self.setToolTip(f"{n} open alert{'s' if n != 1 else ''}" if n else "No open alerts")
+        self.setAccessibleName(self.toolTip())
+        self.badge.setVisible(n > 0)
+        if n:
+            self.badge.setText(str(n) if n < 100 else "99+")
+            self.badge.adjustSize()
+            self.badge.setFixedHeight(16)
+            self.badge.move(self.width() - self.badge.width() - 1, 1)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self.set_count(self._count)
+
+    def apply_theme(self):
+        self.setIcon(QIcon(icons.pixmap("alerts", theme.current()["text_soft"], 18)))
 
 
 def page_header(title: str, subtitle: str = "") -> QWidget:
