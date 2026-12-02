@@ -18,6 +18,7 @@ ENV/
 config/api_keys.json
 config/devbox.json
 config/pin.json
+config/account.json
 .env
 .env.*
 memory/

@@ -20,12 +20,12 @@ from PyQt6.QtWidgets import (
     QPushButton, QStackedWidget, QVBoxLayout, QWidget,
 )
 
-from .. import changelog, config, db, insights, pinlock, updater
+from .. import account, changelog, cloudsync, config, db, insights, pinlock, updater
 from . import icons, theme
 from .lock import LockScreen, PinSetupDialog
 from .clockbox import ClockBox
 from .pages import (
-    AlertsPage, AskPage, AuditPage, DashboardPage, DevboxPage, LogsPage, PatchNotesPage,
+    AccountPage, AlertsPage, AskPage, AuditPage, DashboardPage, DevboxPage, LogsPage, PatchNotesPage,
     PersonalityPage, PrivacyPage, ProtectedPage, ReportPage, ScanPage,
 )
 from .pages.base import Page
@@ -58,6 +58,7 @@ class MainWindow(QMainWindow):
         self._locked = False
         self._patchnotes_pending = False
         self._last_input = time.monotonic()
+        self._sync_busy = False
         self._pages: dict[str, Page] = {}
         self._section_pages: dict[str, int] = {}
         self._open_section: str | None = None
@@ -74,6 +75,11 @@ class MainWindow(QMainWindow):
         self._idle_timer = QTimer(self)
         self._idle_timer.timeout.connect(self._check_idle)
         self._idle_timer.start(15_000)
+
+        self._sync_timer = QTimer(self)
+        self._sync_timer.timeout.connect(self.account_sync)
+        self._sync_timer.start(15 * 60_000)
+        QTimer.singleShot(3000, self.account_sync)
 
     def _ensure_desktop_shortcut(self):
         if sys.platform != "win32" or not getattr(sys, "frozen", False):
@@ -204,7 +210,7 @@ class MainWindow(QMainWindow):
         root.addLayout(right, 1)
 
         for page_cls in (DashboardPage, AskPage, ScanPage, ProtectedPage, AlertsPage, LogsPage,
-                         DevboxPage, AuditPage, PrivacyPage, PersonalityPage):
+                         DevboxPage, AuditPage, PrivacyPage, PersonalityPage, AccountPage):
             page = page_cls(self)
             self._register_section(page.key, page.title, page, page.group, page.icon)
         self.sidebar.add_action("settings", "Settings", self._open_settings)
@@ -327,6 +333,45 @@ class MainWindow(QMainWindow):
             self.open_action(key)
         elif text.strip():
             self.ask_lotus(text.strip(), send=True)
+
+    # ── Account sync ────────────────────────────────────────────────────────
+    def account_sync(self, manual: bool = False):
+        """Sync with the optional Lotus account (no-op when signed out)."""
+        if self._sync_busy or not account.is_signed_in():
+            return
+        self._sync_busy = True
+        page = self._pages.get("account")
+        if page:
+            page.set_syncing(True)
+
+        def done(result: dict):
+            self._sync_busy = False
+            pulled = result.get("settings_pulled") or {}
+            if pulled.get("ui_theme") in theme.THEME_NAMES:
+                self.apply_theme(pulled["ui_theme"])
+            if "scan_interval_min" in pulled and self._pages.get("scan"):
+                self._pages["scan"].set_schedule(int(pulled["scan_interval_min"]))
+            if result.get("memories_pulled"):
+                self.refresh_memories()
+            if result.get("personality") == "pulled" and hasattr(self._pages.get("personality"), "refresh"):
+                self._pages["personality"].refresh()
+            if page:
+                page.set_syncing(False)
+                page.render()
+                page.set_status("Synced." if manual else "")
+                if manual:
+                    page.refresh_devices()
+
+        def failed(exc):
+            self._sync_busy = False
+            db.log("warning", "sync", f"account sync failed: {exc}")
+            if page:
+                page.set_syncing(False)
+                page.render()
+                if manual or isinstance(exc, account.SignedOut):
+                    page.set_status(f"Couldn't sync: {exc}")
+
+        self._run_bg(cloudsync.sync, on_ok=done, on_err=failed)
 
     # ── Cross-page refreshes ────────────────────────────────────────────────
     def refresh_insights(self):

@@ -1,5 +1,5 @@
 """First-run onboarding: welcome, Gemini key, protection choices, optional
-PIN, done. Replaces the old single-screen SetupDialog on a fresh install.
+PIN, optional account, done. Replaces the old single-screen SetupDialog on a fresh install.
 
 Every choice is optional and can be changed later in Settings or Scan.
 Start-at-login is an OS-level change, so it is an unticked box the user must
@@ -13,7 +13,7 @@ from PyQt6.QtWidgets import (
     QPushButton, QStackedWidget, QVBoxLayout, QWidget,
 )
 
-from .. import ai, config, db, startup
+from .. import account, ai, config, db, startup
 from . import theme
 from .lock import PinSetupWidget
 from .widgets import ReactorWidget
@@ -35,7 +35,8 @@ def _text(text: str, name: str = "subtitle") -> QLabel:
 
 
 class OnboardingDialog(QDialog):
-    STEPS = ("Welcome", "Gemini key", "Protection", "PIN", "Ready")
+    STEPS = ("Welcome", "Gemini key", "Protection", "PIN", "Account", "Ready")
+    READY = 5
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -63,7 +64,7 @@ class OnboardingDialog(QDialog):
         outer.addLayout(dots)
 
         self.pages = QStackedWidget()
-        for build in (self._welcome, self._gemini, self._protection, self._pin, self._ready):
+        for build in (self._welcome, self._gemini, self._protection, self._pin, self._account, self._ready):
             page = QWidget()
             col = QVBoxLayout(page)
             col.setContentsMargins(0, 0, 0, 0)
@@ -179,6 +180,31 @@ class OnboardingDialog(QDialog):
         self.pin_setup.recovery.confirmed.connect(lambda _ok: self._sync_buttons())
         col.addWidget(self.pin_setup, 1)
 
+    def _account(self, col: QVBoxLayout):
+        from .pages.account import NEVER, AuthForm
+        col.addWidget(_text("Sync across devices", "dialogTitle"))
+        col.addWidget(_text("Optional. With a free Lotus account, your accent colour, auto-scan setting, "
+                            f"Lotus's personality and memories follow you to your other computers. {NEVER}"))
+        run_bg = getattr(self.parent(), "_run_bg", None) or (
+            lambda fn, ok, err: self._run_inline(fn, ok, err))
+        self.auth_form = AuthForm(run_bg)
+        self.auth_form.signed_in.connect(self._on_signed_in)
+        col.addWidget(self.auth_form)
+        col.addStretch(1)
+
+    @staticmethod
+    def _run_inline(fn, ok, err):
+        try:
+            ok(fn())
+        except Exception as exc:  # noqa: BLE001
+            err(exc)
+
+    def _on_signed_in(self):
+        window = self.parent()
+        if hasattr(window, "account_sync"):
+            window.account_sync(manual=True)
+        self._go(self.READY)
+
     def _ready(self, col: QVBoxLayout):
         col.addStretch(1)
         row = QHBoxLayout()
@@ -203,16 +229,18 @@ class OnboardingDialog(QDialog):
             d.style().unpolish(d)
             d.style().polish(d)
         self.step_name.setText(f"Step {index + 1} of {len(self.STEPS)} · {self.STEPS[index]}")
-        if index == 4:
+        if index == self.READY:
             self.summary.setText(self._summary())
         self._sync_buttons()
 
     def _sync_buttons(self):
         i = self.pages.currentIndex()
         showing_code = i == 3 and self.pin_setup.showing_code
-        self.back_button.setVisible(0 < i < 4 and not showing_code)
+        self.back_button.setVisible(0 < i < self.READY and not showing_code)
         self.skip_button.setVisible(i in (1, 3) and not showing_code)
-        self.next_button.setText({0: "Get started", 3: "Set PIN", 4: "Open Lotus"}.get(i, "Continue"))
+        self.next_button.setText({0: "Get started", 3: "Set PIN", self.READY: "Open Lotus"}.get(i, "Continue"))
+        if i == 4 and not account.is_signed_in():
+            self.next_button.setText("Continue without account")
         if showing_code:
             self.next_button.setText("Continue")
             self.next_button.setEnabled(self.pin_setup.recovery.saved.isChecked())
@@ -237,7 +265,7 @@ class OnboardingDialog(QDialog):
             self._pin_set = True
             self._sync_buttons()
             return
-        elif i == 4:
+        elif i == self.READY:
             self._finish()
             return
         self._go(i + 1)
@@ -315,4 +343,6 @@ class OnboardingDialog(QDialog):
         mins = int(self.scan_choice.currentData() or 0)
         bits.append(f"auto-scan every {mins} minutes" if mins else "auto-scan off")
         bits.append("PIN lock on" if self._pin_set else "no PIN")
+        me = account.current()
+        bits.append(f"syncing as {me['email']}" if me else "no account")
         return " · ".join(bits) + ".\nYour Dashboard shows what's on and what's left."

@@ -8,7 +8,7 @@ import pytest
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 EXPECTED_SECTIONS = ["dashboard", "ask", "scan", "protected", "alerts", "logs", "devbox",
-                     "audit", "privacy", "personality", "patchnotes", "report"]
+                     "audit", "privacy", "personality", "account", "patchnotes", "report"]
 
 
 @pytest.fixture()
@@ -17,6 +17,8 @@ def window(tmp_path, monkeypatch):
     from lotus import config, pinlock
     monkeypatch.setattr(config, "QUARANTINE_DIR", tmp_path / "quarantine")
     monkeypatch.setattr(pinlock, "PIN_FILE", tmp_path / "pin.json")
+    from lotus import account
+    monkeypatch.setattr(account, "ACCOUNT_FILE", tmp_path / "account.json")
     from PyQt6.QtWidgets import QApplication
     app = QApplication.instance() or QApplication([])
     from lotus.ui import main_window as mw
@@ -175,7 +177,10 @@ def test_onboarding_flow(window, monkeypatch):
     assert db.get_setting(onboarding.DONE_KEY) != "1"
     dlg.pin_setup.recovery.saved.setChecked(True)
     assert dlg.next_button.isEnabled()
+    dlg._next()                                   # -> account (optional)
+    assert dlg.pages.currentIndex() == 4 and dlg.next_button.text() == "Continue without account"
     dlg._next()                                   # -> ready
-    assert dlg.pages.currentIndex() == 4 and "PIN lock on" in dlg.summary.text()
+    assert dlg.pages.currentIndex() == 5 and "PIN lock on" in dlg.summary.text()
+    assert "no account" in dlg.summary.text()
     dlg._next()
     assert db.get_setting(onboarding.DONE_KEY) == "1" and not onboarding.needed()

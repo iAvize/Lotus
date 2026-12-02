@@ -11,8 +11,8 @@ Hard rules:
 - Drift is bounded: any trait can move at most MAX_DELTA per synthesis and
   always stays inside [0, 1]. Personality drifts; it never lurches.
 - Explicit user statements always win over the profile.
-- Everything lives in the local SQLite DB — the profile never leaves the
-  machine.
+- Everything lives in the local SQLite DB. It leaves the machine only if
+  the user signs in to an optional Lotus account (lotus/cloudsync.py).
 """
 from __future__ import annotations
 
@@ -91,6 +91,18 @@ def _save(traits: dict, notes: str, msgs_since: int) -> None:
         conn.execute(
             "UPDATE personality SET traits=?, notes=?, msgs_since=?, updated_at=? WHERE id=1",
             (json.dumps(traits), notes, msgs_since, _now()),
+        )
+
+
+def import_state(traits: dict, notes: str, updated_at: str) -> None:
+    """Replace traits/notes with a synced copy, keeping its timestamp
+    (used by account sync so devices don't ping-pong the profile)."""
+    current = get()
+    clean = {t: min(1.0, max(0.0, float(traits.get(t, DEFAULTS[t])))) for t in TRAITS}
+    with db._conn() as conn:
+        conn.execute(
+            "UPDATE personality SET traits=?, notes=?, msgs_since=?, updated_at=? WHERE id=1",
+            (json.dumps(clean), str(notes)[:4000], current["msgs_since"], updated_at),
         )
 
 

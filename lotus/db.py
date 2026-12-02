@@ -192,6 +192,27 @@ def delete_memory(category: str, key: str) -> bool:
         return cur.rowcount > 0
 
 
+def all_memories_for_sync() -> list[dict]:
+    """Every memory row, deleted ones included, with its delete time."""
+    with _lock, _conn() as conn:
+        rows = conn.execute(
+            "SELECT category, key, value, updated, deleted, deleted_at FROM memories").fetchall()
+    return [dict(r) for r in rows]
+
+
+def put_memory(category: str, key: str, value: str, updated: str, deleted: bool) -> None:
+    """Write a memory exactly as given (used by account sync; keeps the
+    remote timestamp instead of stamping 'now')."""
+    with _lock, _conn() as conn:
+        conn.execute(
+            "INSERT INTO memories(category,key,value,updated,deleted,deleted_at) VALUES(?,?,?,?,?,?) "
+            "ON CONFLICT(category,key) DO UPDATE SET value=excluded.value, updated=excluded.updated, "
+            "deleted=excluded.deleted, deleted_at=excluded.deleted_at",
+            (category, key, str(value), updated, 1 if deleted else 0, updated if deleted else ""),
+        )
+        conn.commit()
+
+
 def list_memories(include_deleted: bool = False, limit: int = 500) -> list[dict]:
     sql = "SELECT category, key, value, updated, deleted FROM memories"
     if not include_deleted:
