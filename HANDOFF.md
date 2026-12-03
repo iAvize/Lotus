@@ -87,7 +87,25 @@ Account sync was tested live between the phone code and the desktop code on 2026
      - the fingerprint lock works (the emulator's Extended controls → Fingerprint → Touch sensor);
      - the keyboard doesn't cover the Ask input (`softwareKeyboardLayoutMode` is `resize`).
    - Take screenshots of each posture. Report findings before fixing anything.
-7. Optional: refresh the 3 Expo packages that are one patch behind (`npx expo install --check`).
+7. **Fix the account email links (verify email, and check password reset too).** The "verify your email" email that Lotus sends at sign-up opens `https://lotus-updates.firebaseapp.com/__/auth/action?mode=verifyEmail&oobCode=…&apiKey=&lang=en`. The page fails with "Error encountered: the selected page mode is invalid".
+   - **Cause:** the link's `apiKey=` is empty, and Firebase's built-in action page needs it. Both `lotus/account.py` and `mobile/src/cloud.ts` send the email with `sendOobCode` (`VERIFY_EMAIL`, and `PASSWORD_RESET` for "forgot password"). Firebase builds the link, not Lotus, so the code is fine. The project's own settings leave the key out.
+   - **Step 1, check:** open the Firebase console for `lotus-updates`.
+     - Look at Project settings → General → "Web API Key". The web app "Lotus Desktop" exists.
+     - If the key is blank, or is not the key in `account.py` (line 27), find out why in Google Cloud → APIs & Services → Credentials. The auto-created browser key may have been deleted or restricted.
+     - Restoring the key may fix the links on its own.
+   - **Step 2, the lasting fix if step 1 doesn't do it:** a small Lotus-owned action page on Firebase Hosting, for example `auth-action.html` on `lotus-updates.web.app`, plus Authentication → Templates → "Customize action URL" pointed at it.
+     - The page reads `mode` and `oobCode` from the URL.
+     - For `verifyEmail` it calls `accounts:update {oobCode}`.
+     - For `resetPassword` it asks for a new password (at least `MIN_PASSWORD` characters), then calls `accounts:resetPassword {oobCode, newPassword}`.
+     - It calls these with the Lotus public web key, in the Lotus navy style, with fixed professional text.
+     - This no longer depends on the key in the link.
+     - Deploy only the hosting change. Do not touch the OTA files already hosted there.
+   - **Step 3, test with a throwaway account:**
+     - sign up, click the verify link, and confirm `emailVerified` is true;
+     - request a password reset, click the link, set a new password and sign in with it;
+     - delete the throwaway account afterwards.
+   - The email template's sender name says "lotus-updates team". Optional: change the project's public name to "Lotus" in Project settings, so the emails say "Lotus".
+8. Optional: refresh the 3 Expo packages that are one patch behind (`npx expo install --check`).
 
 ## 3. Things to know
 
