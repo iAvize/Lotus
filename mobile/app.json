@@ -2,7 +2,7 @@
   "expo": {
     "name": "Lotus Beta",
     "slug": "lotus-beta",
-    "version": "0.1.0-beta.7",
+    "version": "0.1.0-beta.8",
     "scheme": "lotusbeta",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
@@ -16,7 +16,7 @@
     "ios": {
       "bundleIdentifier": "com.avize.lotus.beta",
       "appleTeamId": "79TQF5SX8Z",
-      "buildNumber": "5",
+      "buildNumber": "6",
       "supportsTablet": true,
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
@@ -25,12 +25,13 @@
         },
         "NSCameraUsageDescription": "Lotus does not use the camera.",
         "NSLocationWhenInUseUsageDescription": "Lotus does not use your location.",
-        "NSUserTrackingUsageDescription": "Lotus does not track you."
+        "NSUserTrackingUsageDescription": "Lotus does not track you.",
+        "NSFaceIDUsageDescription": "Lotus uses Face ID to unlock the app."
       }
     },
     "android": {
       "package": "com.avize.lotus.beta",
-      "versionCode": 2,
+      "versionCode": 3,
       "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
@@ -55,7 +56,13 @@
     },
     "plugins": [
       "expo-secure-store",
-      "expo-status-bar"
+      "expo-status-bar",
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Lotus uses Face ID to unlock the app."
+        }
+      ]
     ]
   }
 }

@@ -6,6 +6,18 @@ export type PatchNote = {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: "0.1.0-beta.18",
+    date: "2026-12-02",
+    notes: [
+      "New look: navy and glass design matching desktop Lotus, with a bottom tab bar (Home, Ask, Scan, Privacy, More)",
+      "Home dashboard: protection ring, 7-day scan stats and chart, recent alerts and broker opt-out progress, all from real data on this phone",
+      "App lock: unlock Lotus with Face ID, Touch ID or fingerprint (device passcode as fallback), with a choice of how soon it locks again",
+      "Optional Lotus account: sign in to sync your accent colour and personality with desktop, see your devices, and use memories from desktop in Ask",
+      "First-run welcome flow for new installs: Gemini key, app lock and account, each optional",
+      "The GitHub scanner moved to the Scan tab; scans are now kept on the phone for the dashboard",
+    ],
+  },
+  {
     version: "0.1.0-beta.17",
     date: "2026-11-16",
     notes: [
