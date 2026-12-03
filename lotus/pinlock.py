@@ -106,6 +106,26 @@ def clear_pin() -> None:
     db.log("info", "pinlock", "PIN turned off")
 
 
+def touch_id_enabled() -> bool:
+    """Touch ID unlock is on (macOS). Only meaningful while a PIN is set."""
+    data = _load()
+    return bool(data.get("pin")) and bool(data.get("touch_id"))
+
+
+def set_touch_id(on: bool) -> None:
+    data = _load()
+    if not data.get("pin"):
+        return
+    data["touch_id"] = bool(on)
+    _save(data)
+    db.log("info", "pinlock", f"Touch ID unlock turned {'on' if on else 'off'}")
+
+
+def touch_id_unlocked() -> None:
+    """A successful Touch ID unlock clears failed-PIN back-off, like a right PIN."""
+    _attempt(True, "Touch ID")
+
+
 def wait_seconds() -> int:
     """Seconds before another attempt is allowed (0 = try now)."""
     return max(0, int(_load().get("locked_until", 0) - time.time()))

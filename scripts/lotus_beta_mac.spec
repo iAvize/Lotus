@@ -23,7 +23,7 @@ a = Analysis(
         (str(ROOT / "README.md"), "."),
         (str(ROOT / "LICENSE"), "."),
     ] + collect_data_files("tzdata"),
-    hiddenimports=[],
+    hiddenimports=["LocalAuthentication", "objc"],
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],

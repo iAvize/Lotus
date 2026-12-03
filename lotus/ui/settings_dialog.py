@@ -1,14 +1,14 @@
 """Settings dialog for Lotus secrets, appearance, and integrations."""
 from __future__ import annotations
 
-from PyQt6.QtCore import QUrl
+from PyQt6.QtCore import QUrl, pyqtSignal
 from PyQt6.QtGui import QDesktopServices
 from PyQt6.QtWidgets import (
     QCheckBox, QComboBox, QDialog, QDialogButtonBox, QHBoxLayout, QLabel, QLineEdit,
     QMessageBox, QPushButton, QVBoxLayout,
 )
 
-from .. import ai, config, crashlog, db, pinlock, report, startup
+from .. import ai, config, crashlog, db, pinlock, report, startup, touchid
 from . import theme
 
 
@@ -20,6 +20,8 @@ def _section(text: str) -> QLabel:
 
 
 class SettingsDialog(QDialog):
+    _touch_reply = pyqtSignal(bool)   # Touch ID reply, delivered on the UI thread
+
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setWindowTitle("Lotus Settings")
@@ -83,6 +85,11 @@ class SettingsDialog(QDialog):
         pin_row.addWidget(self.pin_button)
         pin_row.addWidget(self.pin_off_button)
         layout.addLayout(pin_row)
+        self.touch_box = QCheckBox("Unlock with Touch ID (your PIN still works)")
+        self.touch_box.setVisible(touchid.available())
+        self.touch_box.toggled.connect(self._set_touch)
+        self._touch_reply.connect(self._touch_done)
+        layout.addWidget(self.touch_box)
         idle_row = QHBoxLayout()
         idle_label = QLabel("Lock after idle")
         idle_label.setObjectName("subtitle")
@@ -139,6 +146,10 @@ class SettingsDialog(QDialog):
         self.pin_button.setText("Change PIN" if on else "Set PIN")
         self.pin_off_button.setVisible(on)
         self.idle_choice.setEnabled(on)
+        self.touch_box.blockSignals(True)
+        self.touch_box.setEnabled(on)
+        self.touch_box.setChecked(pinlock.touch_id_enabled())
+        self.touch_box.blockSignals(False)
 
     def _verify_pin(self, reason: str) -> bool:
         from .lock import PinVerifyDialog
@@ -164,6 +175,20 @@ class SettingsDialog(QDialog):
             window.refresh_lock_ui()
             window.refresh_insights()
         self.status.setText("PIN lock turned off.")
+        self._refresh_pin()
+
+    def _set_touch(self, on: bool):
+        if not on:
+            pinlock.set_touch_id(False)
+            return
+        # Turning it on needs one successful Touch ID first. The reply comes
+        # from a background thread, so hand it back to the UI thread.
+        self.touch_box.setEnabled(False)
+        touchid.authenticate("turn on Touch ID unlock for Lotus",
+                             self._touch_reply.emit)
+
+    def _touch_done(self, ok: bool):
+        pinlock.set_touch_id(ok)
         self._refresh_pin()
 
     def _set_idle(self, _i: int):

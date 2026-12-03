@@ -49,3 +49,27 @@ def test_recovery_code(pl):
     assert pl.use_recovery_code(f"  {code.lower().replace('-', ' ')} ")
     assert not pl.is_enabled()
     assert pl.idle_minutes() == pl.DEFAULT_IDLE_MIN
+
+
+def test_touch_id_needs_a_pin_and_clears_backoff(pl):
+    pl.set_touch_id(True)
+    assert not pl.touch_id_enabled()          # no PIN yet: stays off
+    pl.set_pin("482913")
+    pl.set_touch_id(True)
+    assert pl.touch_id_enabled()
+    for _ in range(pl.FREE_ATTEMPTS + 1):
+        pl.check_pin("000000")
+    assert pl.wait_seconds() > 0
+    pl.touch_id_unlocked()                    # a Touch ID unlock resets the back-off
+    assert pl.wait_seconds() == 0 and pl.failures() == 0
+    pl.clear_pin()
+    assert not pl.touch_id_enabled()          # turning the PIN off turns Touch ID off
+
+
+def test_touchid_is_safe_without_the_framework(monkeypatch):
+    from lotus import touchid
+    monkeypatch.setattr(touchid, "_framework", lambda: None)
+    got = []
+    assert touchid.available() is False
+    touchid.authenticate("x", got.append)
+    assert got == [False]

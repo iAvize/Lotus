@@ -10,7 +10,7 @@ from PyQt6.QtWidgets import (
     QPushButton, QStackedWidget, QVBoxLayout, QWidget,
 )
 
-from .. import pinlock
+from .. import pinlock, touchid
 from .shell import Backdrop
 from .widgets import ReactorWidget
 
@@ -49,6 +49,7 @@ class LockScreen(Backdrop):
 
     unlocked = pyqtSignal()
     recovered = pyqtSignal()   # PIN was cleared with the recovery code
+    _touch_result = pyqtSignal(bool)   # Touch ID reply, delivered on the UI thread
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -78,6 +79,11 @@ class LockScreen(Backdrop):
         self.unlock_button.setObjectName("primary")
         self.unlock_button.clicked.connect(self._try_pin)
         pc.addWidget(self.unlock_button)
+        self.touch_button = QPushButton("Unlock with Touch ID")
+        self.touch_button.setAccessibleName("Unlock with Touch ID")
+        self.touch_button.clicked.connect(self._try_touch)
+        self.touch_button.hide()
+        pc.addWidget(self.touch_button)
         forgot = _link("Forgot PIN?")
         forgot.clicked.connect(lambda: self._mode(1))
         pc.addWidget(forgot, 0, Qt.AlignmentFlag.AlignHCenter)
@@ -113,6 +119,8 @@ class LockScreen(Backdrop):
 
         self._wait_timer = QTimer(self)
         self._wait_timer.timeout.connect(self._tick_wait)
+        self._touch_result.connect(self._on_touch)
+        self._touch_busy = False
 
     # ── Flow ────────────────────────────────────────────────────────────────
     def reset(self):
@@ -120,6 +128,26 @@ class LockScreen(Backdrop):
         self.error.setText("")
         self._tick_wait()
         QTimer.singleShot(0, self.pin.setFocus)
+        use_touch = pinlock.touch_id_enabled() and touchid.available()
+        self.touch_button.setVisible(use_touch)
+        if use_touch:
+            QTimer.singleShot(350, self._try_touch)
+
+    def _try_touch(self):
+        if self._touch_busy or not self.isVisible():
+            return
+        self._touch_busy = True
+        touchid.authenticate("unlock Lotus", self._touch_result.emit)
+
+    def _on_touch(self, ok: bool):
+        self._touch_busy = False
+        if ok:
+            pinlock.touch_id_unlocked()
+            self.pin.clear()
+            self.error.setText("")
+            self.unlocked.emit()
+        else:
+            self.pin.setFocus()
 
     def _mode(self, index: int):
         self.modes.setCurrentIndex(index)
