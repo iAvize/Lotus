@@ -63,7 +63,31 @@ Account sync was tested live between the phone code and the desktop code on 2026
      - cards use the extra width on the inner screen;
      - the app keeps its state when the hinge moves.
    - Put the hinge back to closed when done. Report the findings before fixing anything.
-6. Optional: refresh the 3 Expo packages that are one patch behind (`npx expo install --check`).
+6. **Android fold and flip design test (on the Mac, after the Android build in step 4).** Do the same checks as step 5 on Android foldables.
+   - Emulators already on the Mac, both on Android 37 with Play Store and a hinge sensor:
+     - `FlexFit_Fold`: Pixel 9 Pro Fold profile, a book-style fold.
+     - `FlexFit_Flip`: 6.7in Foldable profile, a clamshell flip.
+
+     They were made for another project. Use them as they are and don't change their settings. If a change is needed, clone a new AVD instead.
+   - Start one with `~/Library/Android/sdk/emulator/emulator -avd FlexFit_Fold`, then install with `adb install <apk>`.
+   - Fold and unfold with the emulator's side toolbar (the fold buttons) or `adb emu fold` / `adb emu unfold`.
+   - Java is not on PATH. For Gradle, set `export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr"`.
+   - **Main risk:** `app.json` locks the app to portrait. Android 16 and later ignore orientation locks on large screens (the unfolded Fold) for apps that target the new SDK. So on the inner screen, Lotus can show up in landscape whatever the lock says. Check that every tab still lays out in landscape.
+   - **Fold, folded and unfolded:**
+     - every tab and the lock screen;
+     - rotate while unfolded;
+     - the app keeps its state when folding or unfolding;
+     - cards use the extra width;
+     - the bottom tab bar stays reachable.
+   - **Flip:**
+     - Main screen, open: every tab and the lock screen.
+     - Half-open: the app must stay usable and not freeze.
+     - Closed: the cover screen. Android may only show the app there if the user allows it. Note what it does rather than forcing it.
+   - On both:
+     - the fingerprint lock works (the emulator's Extended controls → Fingerprint → Touch sensor);
+     - the keyboard doesn't cover the Ask input (`softwareKeyboardLayoutMode` is `resize`).
+   - Take screenshots of each posture. Report findings before fixing anything.
+7. Optional: refresh the 3 Expo packages that are one patch behind (`npx expo install --check`).
 
 ## 3. Things to know
 
