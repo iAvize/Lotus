@@ -181,10 +181,11 @@ class OnboardingDialog(QDialog):
         col.addWidget(self.pin_setup, 1)
 
     def _account(self, col: QVBoxLayout):
-        from .pages.account import NEVER, AuthForm
+        from .pages.account import DEV_ACCESS, NEVER, AuthForm
         col.addWidget(_text("Sync across devices", "dialogTitle"))
         col.addWidget(_text("Optional. With a free Lotus account, your accent colour, auto-scan setting, "
                             f"Lotus's personality and memories follow you to your other computers. {NEVER}"))
+        col.addWidget(_text(DEV_ACCESS, "cardHint"))
         run_bg = getattr(self.parent(), "_run_bg", None) or (
             lambda fn, ok, err: self._run_inline(fn, ok, err))
         self.auth_form = AuthForm(run_bg)

@@ -13,6 +13,9 @@ from ... import account, cloudsync, insights
 from .base import Page, make_table
 
 SYNCS = "Accent colour and auto-scan setting · Lotus's personality profile · Memories"
+DEV_ACCESS = ("During the beta, synced items are stored as plain cloud documents on Google Firebase. "
+              "Other users can't read them, but the Lotus developer can see them in the Firebase "
+              "console, which makes fixing sync problems easier while Lotus is in development.")
 NEVER = "API keys, GitHub token, PIN, chat history, scans, logs and quarantined files stay on this computer."
 
 
@@ -186,8 +189,8 @@ class AccountPage(Page):
         ic.addWidget(_text(SYNCS))
         ic.addWidget(_text("What never leaves this computer", "cardTitle"))
         ic.addWidget(_text(NEVER))
-        ic.addWidget(_text("Accounts run on Google Firebase. Synced items are stored as normal "
-                           "cloud documents that only your account can read through Lotus.", "cardHint"))
+        ic.addWidget(_text("Who can see synced items", "cardTitle"))
+        ic.addWidget(_text(DEV_ACCESS))
         ic.addStretch(1)
         oc.addWidget(info, 1)
         self.stack.addWidget(out)
@@ -207,6 +210,7 @@ class AccountPage(Page):
         names.addWidget(self.email_label)
         names.addWidget(self.sync_label)
         names.addWidget(_text(f"Syncs: {SYNCS}.", "cardHint"))
+        names.addWidget(_text(DEV_ACCESS, "cardHint"))
         tc.addLayout(names, 1)
         self.sync_button = QPushButton("Sync now")
         self.sync_button.setObjectName("primary")

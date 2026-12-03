@@ -28,6 +28,7 @@ RELEASES = [
                "Signed in, your accent colour, auto-scan setting, Lotus's personality and memories sync across your computers every 15 minutes or on Sync now",
                "Account shows your devices; sign out keeps everything on this computer; Delete account removes the account and all synced data",
                "Never synced: API keys, GitHub token, PIN, chat history, scans, logs and quarantined files",
+               "During the beta, synced items are plain cloud documents the developer can see in the Firebase console (to help fix sync problems); other users can't read them",
                "Fixed: Settings > Send crash report never sent",
                "Fixed: Test Gemini no longer freezes the window",
                "Fixed: the chat box stayed locked after asking about your computer",
