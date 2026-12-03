@@ -120,8 +120,13 @@ def download_update(info: dict, dest_dir: Path | None = None,
 
 
 def _zip_source_dir(zip_path: Path, extract_dir: Path) -> Path:
-    with zipfile.ZipFile(zip_path) as zf:
-        zf.extractall(extract_dir)
+    if sys.platform == "darwin":
+        # zipfile drops Unix permissions and symlinks, which leaves a .app
+        # that macOS refuses to open. ditto restores both.
+        subprocess.run(["/usr/bin/ditto", "-x", "-k", str(zip_path), str(extract_dir)], check=True)
+    else:
+        with zipfile.ZipFile(zip_path) as zf:
+            zf.extractall(extract_dir)
     roots = [p for p in extract_dir.iterdir() if p.is_dir()]
     if len(roots) == 1:
         return roots[0]

@@ -8,6 +8,8 @@ from __future__ import annotations
 from . import db
 
 RELEASES = [
+    {"version": "0.1.0-beta.73", "date": "2026-12-02",
+     "notes": ["Fixed: on macOS, installing an update could leave Lotus unable to open. Updates now unpack with the app's permissions and links intact"]},
     {"version": "0.1.0-beta.72", "date": "2026-12-02",
      "notes": ["New look: sidebar navigation and a navy glass theme replace the orb carousel and Matrix rain",
                "The six theme colours are now accents on the new look and still switch instantly in Settings",
