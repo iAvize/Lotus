@@ -52,7 +52,18 @@ Account sync was tested live between the phone code and the desktop code on 2026
    - Install it on a device or emulator and check the fingerprint lock.
 
    Expect a few rounds of setup fixes. Node 22 is at `~/.local/node22/bin` on the Mac.
-5. Optional: refresh the 3 Expo packages that are one patch behind (`npx expo install --check`).
+5. **iPhone Duo design test of the mobile app (on the Mac, not the PC: it needs Xcode).** Repeat the phase 5 simulator checks on the foldable iPhone Duo.
+   - Ready on the Mac: the simulator "iPhone Duo" (UDID `4CAF5FF2-F72A-4125-AED2-5FC28618239F`, iOS 27.2).
+   - The current build already allows it: `UIRequiresFullScreen` is false and no screen reads `Dimensions.get` (that would freeze the layout at launch).
+   - `app.json` locks the app to portrait. If the open (unfolded) screen shows black bars or a letterboxed layout, that lock is the first thing to look at. Change it only if Avize agrees.
+   - Claude: follow the `app-resizability` skill. Use the simulator tool's `set_posture` for each of the three postures: closed (outer screen), half_open and open (inner screen). In each posture, check every tab (Home, Ask, Scan, Privacy, More) and the lock screen, and take a screenshot.
+   - Things to check:
+     - nothing is cut off or stretched;
+     - the bottom tab bar and the reactor stay centred;
+     - cards use the extra width on the inner screen;
+     - the app keeps its state when the hinge moves.
+   - Put the hinge back to closed when done. Report the findings before fixing anything.
+6. Optional: refresh the 3 Expo packages that are one patch behind (`npx expo install --check`).
 
 ## 3. Things to know
 
