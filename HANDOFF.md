@@ -66,3 +66,27 @@ Account sync was tested live between the phone code and the desktop code on 2026
   - Rules are in `cloud/firestore.rules`.
   - Deploy with `cd cloud && firebase deploy --only firestore,auth`.
 - **Mac app data** lives in `~/Library/Application Support/Lotus` when frozen. The Mac source copy is `~/Lotus Source`. The Mac repo clone is `~/Downloads/Lotus-Mac-Build`.
+
+## 4. Design reference (how the redesign was designed)
+
+The concept images are in `docs/design/concept-01.webp` … `concept-06.webp`. They are six Dribbble "Cyber Security AI" shots that Avize sent on 2026-12-02, covering an app, a dashboard, onboarding and a website.
+
+How they were used:
+
+- **Style reference only.**
+  - What was taken: the dark navy/indigo base, glass cards, blue-to-cyan gradient buttons, the left-sidebar dashboard layout, the score ring and the onboarding screen flow.
+  - What was not copied: the shots' "Cyber Ai" name, logo and robot artwork. The AI is always called **Lotus**, and the animated reactor is the artwork.
+- **The six themes stayed.** They are now accent palettes on the navy/glass base (`lotus/ui/theme.py`, `BASE` + `ACCENTS`).
+- **Real data only.** The dashboard, alerts and protected files show facts from local data (`lotus/insights.py`, `mobile/src/insights.ts`). Placeholder numbers are never used. When there is no data, the page says so.
+- **Mockup first.** A clickable mockup was approved before any app code was written: https://claude.ai/artifact/AuMdZwh5QiZ28haUz8Eend (private to Avize's account).
+- **Removed:** the old orb carousel (OrbNav) and the Matrix-rain background.
+
+Behaviours that had to survive the redesign, and must keep working in any later design change:
+
+- Gemini chat with streaming, `remember:` / `forget`, web-search intent and the personality.
+- Scanner: quarantines, never deletes. The Downloads/drive target picker and the GitHub repo scan both still work.
+- Updater: the update button, the staged self-update on Windows and macOS (macOS uses `ditto`), and the patch-notes popup after an update.
+- Lotus-Lab (devbox) page and tools, Project Audit, Privacy Sweep, logs, report/feedback.
+- Settings: keys, theme picker, run-at-login, timezone clock.
+- Fixed professional text, with no personality, in scan results, alerts, quarantine reports and update dialogs.
+- The `_register_section` navigation rule (CLAUDE.md rule 7) and no hard-coded colours in pages.
