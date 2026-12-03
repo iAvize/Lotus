@@ -1,0 +1,68 @@
+# Lotus — Handoff (state on 2026-12-02)
+
+`CLAUDE.md` holds the stable facts and rules. This file is the current state and the to-do list for the next session (planned for Sunday, when Avize's weekly usage resets). Start by running `git pull` in the repo clone.
+
+## 1. Where things stand
+
+**Desktop: `0.1.0-beta.74` is released on GitHub as Latest.**
+
+The redesign is finished: five phases, all shipped.
+
+| Phase | What | Commit |
+|---|---|---|
+| 1 | Sidebar shell, navy glass theme, one page per section (`lotus/ui/pages/`) | 327f60a |
+| 2 | Dashboard, Alerts, Protected files, command bar (Cmd/Ctrl+K), alert bell | 55b25cc |
+| 3 | First-run onboarding, optional PIN lock with a recovery code, restyled splash and settings | 131eaf9 |
+| 4 | Optional Lotus account (Firebase Auth + Firestore, free Spark plan) with sync | eb1737b, c99ac65 |
+| 5 | Mobile overhaul (see section 2) | e175850 |
+
+Releases since the redesign:
+
+- **beta.72:** the redesign release.
+- **beta.73:** fixes the macOS in-app updater. It used to unpack with `zipfile`, which drops the executable bit and the symlinks, so the updated `.app` would not open. It now uses `ditto -x -k`. Any Mac still on beta.72 must install beta.73 or later by hand once.
+- **beta.74:** Touch ID unlock on macOS (`lotus/touchid.py`, PyObjC LocalAuthentication). It is optional, works on top of the PIN, and is turned on in Settings → Security.
+
+Account sync was tested live between the phone code and the desktop code on 2026-12-02: 16 of 16 checks passed, and the throwaway account was deleted afterwards.
+
+**Mobile: `0.1.0-beta.18`** (the `app.json` version / runtime is `0.1.0-beta.8`, buildNumber 6, versionCode 3).
+
+- New look with bottom tabs: Home, Ask, Scan, Privacy, More.
+- Home dashboard built from data on the phone only.
+- Face ID / fingerprint app lock (`expo-local-authentication`).
+- Optional account using the same Firestore layout as desktop:
+  - accent colour and personality sync both ways;
+  - memories come down from desktop read-only.
+- Installed on Avize's iPhone through `mobile/scripts/rebuild_ios.sh`.
+- No over-the-air (OTA) update was published. The new runtime needs a native build anyway.
+
+## 2. To do on Sunday (in this order)
+
+1. **Check the Windows build for beta.74.** Publishing a release starts `.github/workflows/windows-beta.yml` on its own. Confirm that run succeeded and that the `v0.1.0-beta.74` release has `Lotus.Beta.exe` and `Lotus.Beta.zip` (`gh release view v0.1.0-beta.74`).
+2. **Sync the Windows copies** (CLAUDE.md rule 5). Bring each folder up to `main`, leaving out `.venv`, `build`, `dist`, `memory`, `config`, `*.pyc` and secrets:
+   - `C:\Users\akaAv\Lotus Source`
+   - `C:\Users\akaAv\Lotus Beta`
+   - `C:\Users\akaAv\Downloads\Lotus Source`
+   - `C:\Users\akaAv\Downloads\Lotus Beta`
+
+   Then run `pip install -r requirements.txt`. The PyObjC line only installs on macOS, so Windows skips it.
+3. **Trusted-developers source zip.** Releases beta.72 to beta.74 are missing `Lotus.Source.Trusted.Developers.zip` (beta.71 had it). Build it with `python scripts/build_trusted_source.py` and upload it to the latest release.
+4. **Android rebuild of the mobile app.** This Mac has never built Android: there is no `android/` folder yet, and the Android SDK and Java are present but untested. Steps:
+   - `npx expo prebuild -p android`
+   - Build a release APK or AAB with the bumped `versionCode` 3.
+   - Install it on a device or emulator and check the fingerprint lock.
+
+   Expect a few rounds of setup fixes. Node 22 is at `~/.local/node22/bin` on the Mac.
+5. Optional: refresh the 3 Expo packages that are one patch behind (`npx expo install --check`).
+
+## 3. Things to know
+
+- **Mobile versions:** an OTA update needs a `VERSION` bump in `App.tsx` plus a `patchNotes.ts` entry. A native change also needs the `app.json` version bumped (that version is the runtimeVersion) and a native rebuild.
+- **iOS rebuild:**
+  - `mobile/ios/` is git-ignored. Regenerate it with `npx expo prebuild -p ios --clean`.
+  - Run `pod install` with `LANG=en_US.UTF-8`, or CocoaPods crashes.
+  - `rebuild_ios.sh` picks the connected iPhone and re-points `EXUpdatesURL` to `ios-manifest.json`.
+- **Firebase:**
+  - Project `lotus-updates`, Firestore in nam5.
+  - Rules are in `cloud/firestore.rules`.
+  - Deploy with `cd cloud && firebase deploy --only firestore,auth`.
+- **Mac app data** lives in `~/Library/Application Support/Lotus` when frozen. The Mac source copy is `~/Lotus Source`. The Mac repo clone is `~/Downloads/Lotus-Mac-Build`.

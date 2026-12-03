@@ -12,6 +12,11 @@ Lotus is a Windows-first cybersecurity assistant built for SOC analysis, AppSec,
 - Scan target dropdown for Downloads and detected local/external drives
 - GitHub repository code scan for risky patterns
 - GitHub release update check and self-update staging (Windows + macOS)
+- Dashboard, Alerts and Protected files built only from your local scan data
+- Command bar (Cmd/Ctrl+K) and alert bell
+- First-run onboarding (key, protection, accent, optional PIN)
+- Optional PIN lock with a recovery code; on macOS, optional Touch ID unlock on top of the PIN
+- Optional free Lotus account that syncs settings, personality and memories with the phone app
 
 ## Install on Windows
 
@@ -55,7 +60,7 @@ The scanner can read a public GitHub repo as `github.com/owner/repo` or `owner/r
 
 ## Updates
 
-Lotus checks GitHub Releases on launch. When a newer Windows beta zip is published, an **Update** button appears in the top-right. The updater downloads the release asset, stages it, and restarts Lotus.
+Lotus checks GitHub Releases on launch. When a newer beta is published (Windows zip or macOS app zip), an **Update** button appears in the top-right. The updater downloads the release asset, stages it, and restarts Lotus.
 
 
 ## Here is the roadmap for future updates
