@@ -6,7 +6,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 UDID=$(xcrun devicectl list devices 2>/dev/null \
-  | grep -oE '[0-9A-F]{8}-[0-9A-F]{16}' | head -1)
+  | grep -i iphone | grep -oE '[0-9A-F]{8}-[0-9A-F]{16}' | head -1)
 if [ -z "$UDID" ]; then
   echo "No iPhone connected — plug it in and trust this Mac." >&2
   exit 1
