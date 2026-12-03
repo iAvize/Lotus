@@ -37,6 +37,13 @@ Account sync was tested live between the phone code and the desktop code on 2026
 
 ## 2. To do on Sunday (in this order)
 
+> **When this list is done, delete it (Avize's instruction).** As soon as every change and fix below is finished, tested and shipped, and every copy is synced (CLAUDE.md rule 5), remove this whole section 2 from HANDOFF.md so a later session doesn't take it for open work.
+> - Update section 1 ("Where things stand") with the results: the new versions and anything still open.
+> - Keep sections 3 and 4.
+> - Commit and push that, and copy it to the other HANDOFF/handoff copies.
+>
+> If an item can't be finished, leave only that item here, with a note saying why.
+
 1. **Check the Windows build for beta.74.** Publishing a release starts `.github/workflows/windows-beta.yml` on its own. Confirm that run succeeded and that the `v0.1.0-beta.74` release has `Lotus.Beta.exe` and `Lotus.Beta.zip` (`gh release view v0.1.0-beta.74`).
 2. **Sync the Windows copies** (CLAUDE.md rule 5). Bring each folder up to `main`, leaving out `.venv`, `build`, `dist`, `memory`, `config`, `*.pyc` and secrets:
    - `C:\Users\akaAv\Lotus Source`
