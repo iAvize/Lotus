@@ -104,7 +104,10 @@ Account sync was tested live between the phone code and the desktop code on 2026
      - sign up, click the verify link, and confirm `emailVerified` is true;
      - request a password reset, click the link, set a new password and sign in with it;
      - delete the throwaway account afterwards.
-   - The email template's sender name says "lotus-updates team". Optional: change the project's public name to "Lotus" in Project settings, so the emails say "Lotus".
+   - **Rename for the emails (Avize decided 2026-12-02: do it).** The emails currently sign off as "Your lotus-updates team". In the Firebase console, go to Project settings → General → "Public-facing name" and set it to `Lotus`, so every email users get says Lotus.
+     - Only the public-facing name changes. The project ID `lotus-updates`, its URLs (`lotus-updates.firebaseapp.com`, `lotus-updates.web.app`) and the OTA hosting stay exactly as they are. The ID can't change anyway, and the apps depend on it.
+     - Afterwards, check Authentication → Templates. The verify-email and password-reset templates should both show "Lotus" as the sender name and in the body. Edit the templates if they still say lotus-updates.
+     - Confirm it with the throwaway-account test above.
 8. Optional: refresh the 3 Expo packages that are one patch behind (`npx expo install --check`).
 
 ## 3. Things to know
