@@ -117,6 +117,15 @@ Account sync was tested live between the phone code and the desktop code on 2026
      - Afterwards, check Authentication → Templates. The verify-email and password-reset templates should both show "Lotus" as the sender name and in the body. Edit the templates if they still say lotus-updates.
      - Confirm it with the throwaway-account test above.
 8. Optional: refresh the 3 Expo packages that are one patch behind (`npx expo install --check`).
+9. **Port the mobile animated reactor logo to desktop (Avize request 2026-12-04).** The mobile app's reactor is the design piece that makes Lotus feel alive — bring the same look to the desktop app.
+   - **Source of truth:** `mobile/src/ui.tsx` → `Reactor` (~line 71). Design: a glowing gradient core inside counter-rotating partial rings (three rings — two spin clockwise, one counter-clockwise) plus a slow breathing pulse on the core. It recolors per accent palette.
+   - **Desktop targets:**
+     - `lotus/ui/shell.py` → `BrandMark` — currently a *static* mini reactor in the sidebar. Replace with an animated version at the same ~34px size.
+     - `lotus/ui/widgets.py` → `ReactorWidget` — the bigger one on splash/lock/onboarding (~120–220px). Upgrade it to the same mobile design so all platforms match.
+   - **PyQt6 approach:** `QTimer`-driven `paintEvent` (the existing widgets already do this). Rings = partial arcs via `QPainter.drawArc` / rotated pens — NOT full ellipses, the mobile look is segmented arcs with gaps. Core = `QRadialGradient` or `QLinearGradient` (glow → accentTo → accentFrom), pulsing scale ~0.92→1.06.
+   - **Colors:** map mobile `C.glow` / `C.accentFrom` / `C.accentTo` / `C.onAccent` to `theme.py` `ACCENTS` entries — all six accent palettes must recolor it on theme switch, no hard-coded colours (CLAUDE.md rule 7).
+   - **Click pulse (the fun part, Avize's words: "a cheeky little pulse on click whenever users click the reactor logo for any reason"):** make `BrandMark` (and `ReactorWidget` where it sits in an interactive spot) clickable. Any click fires a one-shot pulse — a quick overshooting scale/brightness bump that settles back — on top of the ambient animation. Keep it subtle and playful, ~300–400ms ease-out. It should fire on *every* click, not be rate-limited into uselessness.
+   - Verify on both Windows and macOS builds; check `python scripts/check.py` and the UI smoke test.
 
 ## 3. Things to know
 
