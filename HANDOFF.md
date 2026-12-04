@@ -34,6 +34,7 @@ Account sync was tested live between the phone code and the desktop code on 2026
   - memories come down from desktop read-only.
 - Installed on Avize's iPhone through `mobile/scripts/rebuild_ios.sh`.
 - No over-the-air (OTA) update was published. The new runtime needs a native build anyway.
+- **iOS re-sign status (2026-12-04, by Devin):** re-signed and reinstalled beta.18 today — provisioning profile good to ~Dec 11. The weekly re-sign is automated on the Mac via launchd job `com.avize.lotus-ios-resign` (Wed + Sun 8pm) → `~/.local/bin/lotus-ios-resign.sh` → `rebuild_ios.sh`; logs at `~/Library/Logs/lotus-ios-resign.log`, iPhone Reminders at 7:30pm, failure notifications on the Mac. No manual resign needed on the Wed/Sun schedule unless a run fails.
 
 ## 2. To do on Sunday (in this order)
 
@@ -123,7 +124,8 @@ Account sync was tested live between the phone code and the desktop code on 2026
 - **iOS rebuild:**
   - `mobile/ios/` is git-ignored. Regenerate it with `npx expo prebuild -p ios --clean`.
   - Run `pod install` with `LANG=en_US.UTF-8`, or CocoaPods crashes.
-  - `rebuild_ios.sh` picks the connected iPhone and re-points `EXUpdatesURL` to `ios-manifest.json`.
+  - `rebuild_ios.sh` picks the connected iPhone, waits for pairing (unlock the phone at plug-in), retries install, and re-points `EXUpdatesURL` to `ios-manifest.json`.
+  - The weekly re-sign is automated (launchd, see section 1). After any `expo prebuild`/native change, run `rebuild_ios.sh` manually or wait for the next run.
 - **Firebase:**
   - Project `lotus-updates`, Firestore in nam5.
   - Rules are in `cloud/firestore.rules`.
