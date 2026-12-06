@@ -54,7 +54,7 @@ Account sync was tested live between the phone code and the desktop code on 2026
 Done on 2026-12-06 and removed from this list: the beta.74 Windows build check, the Android build, the iPhone Duo test, the Android fold/flip test, and the desktop reactor port (code only, see A). Results are in section 1.
 
 A. **Publish desktop beta.75 (waiting for Avize's OK).** The animated reactor with the click pulse is committed (4289c1d), and the version is bumped with a changelog entry. Tests pass (32 passed, 1 skipped).
-   - The Mac build is in `dist/`: `Lotus Beta Mac.zip` and `Lotus Beta.dmg`. Upload them as `Lotus.Beta.Mac.zip` and `Lotus.Beta.Mac.dmg`.
+   - The Mac build is in `dist/`: `Lotus Beta Mac.zip` and `Lotus Beta.dmg`. Rebuilt on 2026-12-06 15:21 after a stale beta.74 `.app` was found inside the first zip: `build_beta_zip.py --mac` only packages the existing `dist/Lotus Beta.app`, so always run `pyinstaller --clean --noconfirm scripts/lotus_beta_mac.spec` first, then check `CFBundleShortVersionString`. Upload them as `Lotus.Beta.Mac.zip` and `Lotus.Beta.Mac.dmg`.
    - Publishing the release needs Avize's yes: tag `v0.1.0-beta.75`, `--latest`, never a prerelease. Then the Windows workflow builds and attaches the exe and zip.
    - On the Mac, let the in-app updater install it. That also checks the `ditto` fix in a real update.
 
