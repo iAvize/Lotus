@@ -6,6 +6,13 @@ export type PatchNote = {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: "0.1.0-beta.19",
+    date: "2026-12-06",
+    notes: [
+      "Tap the Lotus reactor for a quick pulse, the same as clicking it on desktop",
+    ],
+  },
+  {
     version: "0.1.0-beta.18",
     date: "2026-12-02",
     notes: [

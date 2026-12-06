@@ -72,7 +72,7 @@ import * as cloud from "./cloud";
 import { ago, dailySeries, protections, recentAlerts, weekStats } from "./insights";
 import { Bars, Card, CardTitle, GhostButton, GradButton, ListRow, NodeRing, Pill, Reactor, Row, Stat, Sub } from "./ui";
 
-const VERSION = "0.1.0-beta.18";
+const VERSION = "0.1.0-beta.19";
 const AI_STUDIO_URL = "https://aistudio.google.com/apikey";
 const SUPPORT_EMAIL = "bizwithavize@outlook.com";
 const REPORT_ENDPOINT = `https://formsubmit.co/ajax/${SUPPORT_EMAIL}`;

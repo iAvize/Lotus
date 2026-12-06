@@ -1,5 +1,6 @@
 {
   "hosting": {
+    "site": "lotus-updates",
     "public": "public",
     "cleanUrls": false,
     "headers": [

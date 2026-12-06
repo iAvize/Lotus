@@ -53,5 +53,12 @@ json.dump(m, open("$MANIFEST", "w"))
 print("wrote $MANIFEST ->", bundle, "key", key)
 PYEOF
 
-cd "$SITE" && npx firebase-tools deploy --only hosting --project lotus-updates
+# The deploy replaces the WHOLE site, so both platforms' bundles must be in
+# $SITE first. OTA_DEPLOY=0 stages one platform without deploying:
+#   OTA_DEPLOY=0 bash mobile/scripts/ota_publish.sh ios && bash mobile/scripts/ota_publish.sh android
+if [ "${OTA_DEPLOY:-1}" = "0" ]; then echo "Staged $PLATFORM in $SITE (not deployed)"; exit 0; fi
+for m in manifest.json ios-manifest.json; do
+  [ -f "$SITE/public/$m" ] || { echo "Refusing to deploy: $SITE/public/$m missing (would wipe that platform's OTA). Stage it first." >&2; exit 1; }
+done
+cd "$SITE" && npx firebase-tools deploy --only hosting:lotus-updates --project lotus-updates
 echo "Published to $BASE_URL/$MANIFEST"

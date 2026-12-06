@@ -55,6 +55,11 @@ Done on 2026-12-06 and removed from this list: the beta.74 Windows build check, 
 
 A. **Done 2026-12-06:** beta.75 published (see section 1). Still to check: on the Mac, let the in-app updater install beta.75 over the beta.74 copy on the Desktop. That also checks the `ditto` fix in a real update.
 
+**Mobile beta.19 shipped 2026-12-06 (tap pulse on the reactor).** `VERSION` 0.1.0-beta.19 with a patch note; `app.json` stays 0.1.0-beta.8 (the runtime the installed apps use).
+   - OTA published for both platforms in one deploy, runtime `0.1.0-beta.8` (the old live manifests were runtime beta.7, so the iPhone never got an update). Use `OTA_DEPLOY=0 bash <abs path>/mobile/scripts/ota_publish.sh ios && bash <abs path>/mobile/scripts/ota_publish.sh android`; the script now refuses to deploy unless both manifests are staged, and deploys only `hosting:lotus-updates`.
+   - Galaxy (SM-S731U): was still on the beta.7 APK from Nov 16. New APK (versionCode 3) installed over it with `adb install -r`, data kept; new design shows and the tap pulse was checked on the phone.
+   - iPhone: gets beta.19 by OTA (close and reopen Lotus twice). Not yet confirmed on the device.
+
 B. **Two mobile layout fixes found by the foldable tests (waiting for Avize's OK; then bump mobile to beta.19 and rebuild).**
    - **Ask title has no margin.** In `mobile/src/App.tsx` (`askScreen`), the `Header` sits outside the padded scroll view that the other tabs use. So "Ask / Cybersecurity assistant" touches the left edge, and the top edge when there's no notch inset. Seen on the iPhone Duo (open and closed) and on the Android Fold. Fix: wrap the Header in the same padding as `styles.pad` (16).
    - **Android: the gesture bar covers the tab bar.** On Android 15+ the app draws edge to edge, and the bottom tab bar doesn't add the bottom inset. The system handle sits over the "Scan" label. Seen on the Fold (open and closed) and on the Flip. Fix: pad the tab bar by the bottom safe-area inset (`react-native-safe-area-context`).
