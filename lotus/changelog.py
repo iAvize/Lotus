@@ -8,6 +8,9 @@ from __future__ import annotations
 from . import db
 
 RELEASES = [
+    {"version": "0.1.0-beta.75", "date": "2026-12-06",
+     "notes": ["The Lotus reactor now matches the phone app: a glowing core inside spinning rings that slowly breathes, on the sidebar logo, splash, lock screen and welcome screens",
+               "Click the reactor anywhere for a quick pulse"]},
     {"version": "0.1.0-beta.74", "date": "2026-12-02",
      "notes": ["Mac: unlock Lotus with Touch ID. Turn it on in Settings, Security, once a PIN is set. Your PIN and recovery code still work"]},
     {"version": "0.1.0-beta.73", "date": "2026-12-02",

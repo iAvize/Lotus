@@ -16,6 +16,7 @@ from PyQt6.QtWidgets import (
 
 from .. import __version__
 from . import icons, theme
+from .widgets import ReactorWidget
 
 
 class Backdrop(QWidget):
@@ -39,29 +40,12 @@ class Backdrop(QWidget):
         p.end()
 
 
-class BrandMark(QWidget):
-    """Small static reactor used as the Lotus logo."""
+class BrandMark(ReactorWidget):
+    """The Lotus logo in the sidebar: the animated reactor at small size,
+    with no letter. Clicking it pulses it."""
 
     def __init__(self, size: int = 34, parent=None):
-        super().__init__(parent)
-        self.setFixedSize(size, size)
-
-    def paintEvent(self, event):
-        pal = theme.current()
-        p = QPainter(self)
-        p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        s = self.width()
-        c = QPointF(s / 2, s / 2)
-        pen = QPen(QColor(pal["accent_glow"]), 1.4)
-        pen.setDashPattern([2.0, 3.0])
-        p.setPen(pen)
-        p.drawEllipse(c, s * 0.45, s * 0.45)
-        p.setPen(QPen(QColor(pal["accent_to"]), 2))
-        p.drawEllipse(c, s * 0.30, s * 0.30)
-        p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(QColor(pal["accent_glow"]))
-        p.drawEllipse(c, s * 0.15, s * 0.15)
-        p.end()
+        super().__init__(parent, size=size, label="")
 
 
 class Sidebar(QFrame):
