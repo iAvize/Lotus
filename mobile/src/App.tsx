@@ -24,6 +24,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { generateReply } from "./gemini";
 import * as Clipboard from "expo-clipboard";
 import * as Updates from "expo-updates";
+import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
 import { ARCHETYPES, voicePrompt } from "./personality";
 import { PATCH_NOTES } from "./patchNotes";
 import {
@@ -72,7 +73,7 @@ import * as cloud from "./cloud";
 import { ago, dailySeries, protections, recentAlerts, weekStats } from "./insights";
 import { Bars, Card, CardTitle, GhostButton, GradButton, ListRow, NodeRing, Pill, Reactor, Row, Stat, Sub } from "./ui";
 
-const VERSION = "0.1.0-beta.19";
+const VERSION = "0.1.0-beta.20";
 const AI_STUDIO_URL = "https://aistudio.google.com/apikey";
 const SUPPORT_EMAIL = "bizwithavize@outlook.com";
 const REPORT_ENDPOINT = `https://formsubmit.co/ajax/${SUPPORT_EMAIL}`;
@@ -107,6 +108,12 @@ const MORE: { id: Exclude<SubPage, "">; title: string; detail: string }[] = [
 const SEV_ORDER: Record<string, number> = { high: 0, medium: 1, low: 2 };
 
 export default function App() {
+  return <SafeAreaProvider><LotusApp /></SafeAreaProvider>;
+}
+
+function LotusApp() {
+  // Android 15+ draws edge to edge: pad the tab bar by the gesture/nav bar inset.
+  const insets = useSafeAreaInsets();
   // ── state ────────────────────────────────────────────────────────────────
   const [ready, setReady] = useState(false);
   const [onboarding, setOnboarding] = useState(false);
@@ -754,8 +761,10 @@ export default function App() {
   // around the whole body (see the root render).
   const askScreen = (
     <View style={{ flex: 1, paddingBottom: Platform.OS === "android" ? kbHeight : 0 }}>
-      <Header title="Ask" subtitle={mems.length ? `Using ${mems.length} synced memories` : "Cybersecurity assistant"}
-        right={msgs.length ? <Pressable onPress={clearHistory} hitSlop={10}><Text style={styles.headerAction}>Clear</Text></Pressable> : undefined} />
+      <View style={{ paddingHorizontal: 16, paddingTop: 16 }}>
+        <Header title="Ask" subtitle={mems.length ? `Using ${mems.length} synced memories` : "Cybersecurity assistant"}
+          right={msgs.length ? <Pressable onPress={clearHistory} hitSlop={10}><Text style={styles.headerAction}>Clear</Text></Pressable> : undefined} />
+      </View>
       {askInner}
     </View>
   );
@@ -1082,7 +1091,7 @@ export default function App() {
       )}
       {Platform.OS === "ios" ? <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>{body}</KeyboardAvoidingView> : body}
       {kbHeight === 0 && (
-        <View style={styles.tabBar}>
+        <View style={[styles.tabBar, Platform.OS === "android" && { paddingBottom: Math.max(10, insets.bottom + 4) }]}>
           {TABS.map((t) => {
             const on = tab === t.id;
             return (

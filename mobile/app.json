@@ -2,7 +2,7 @@
   "expo": {
     "name": "Lotus Beta",
     "slug": "lotus-beta",
-    "version": "0.1.0-beta.8",
+    "version": "0.1.0-beta.9",
     "scheme": "lotusbeta",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
@@ -16,7 +16,7 @@
     "ios": {
       "bundleIdentifier": "com.avize.lotus.beta",
       "appleTeamId": "79TQF5SX8Z",
-      "buildNumber": "6",
+      "buildNumber": "7",
       "supportsTablet": true,
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
@@ -31,7 +31,7 @@
     },
     "android": {
       "package": "com.avize.lotus.beta",
-      "versionCode": 3,
+      "versionCode": 4,
       "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",

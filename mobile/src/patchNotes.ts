@@ -6,6 +6,14 @@ export type PatchNote = {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: "0.1.0-beta.20",
+    date: "2026-12-06",
+    notes: [
+      "Ask: the title no longer touches the edge of the screen",
+      "Android: the bottom tabs sit above the gesture bar instead of under it",
+    ],
+  },
+  {
     version: "0.1.0-beta.19",
     date: "2026-12-06",
     notes: [
