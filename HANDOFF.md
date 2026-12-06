@@ -108,7 +108,9 @@ E. **Fix the account email links (verify email, and check password reset too).**
      - Not tested: actually receiving the email in an inbox. The next real sign-up or "Forgot password?" (Account page on desktop, sign-in screen on phone, shown only while signed out) will confirm it.
    - **Never** deploy the OTA site (`ota_publish.sh`, site `lotus-updates`) without rebuilding both platforms' bundles first: `/tmp/lotus-fb` is gone, so a deploy would wipe the other platform's OTA files.
 
-F. Optional: refresh the 3 Expo packages that are one patch behind (`npx expo install --check`). This changes native modules, so do it together with the B rebuild.
+F. **Done 2026-12-06: Expo packages updated** (commit a957882): expo 58.1.1, expo-dev-client 58.0.22, expo-file-system 58.0.16, expo-updates 58.0.23 (expo itself had also fallen behind by then). Native change, so mobile is now **beta.21, runtime `0.1.0-beta.10`** (iOS build 8, Android versionCode 5); OTA published for both at runtime beta.10.
+   - iPhone: reinstalled from `~/Lotus Source` (synced + `pod install` there first) → `0.1.0-beta.10` build 8, launches and stays running.
+   - **Galaxy: still on beta.9 (versionCode 4).** The beta.10 APK is built at `mobile/android/app/build/outputs/apk/release/app-release.apk`; plug the Galaxy in and `adb install -r` it. Until then it ignores OTAs (runtime mismatch).
 
 ## 3. Things to know
 
