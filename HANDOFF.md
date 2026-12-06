@@ -1,10 +1,10 @@
-# Lotus — Handoff (state on 2026-12-02)
+# Lotus — Handoff (state on 2026-12-06)
 
 `CLAUDE.md` holds the stable facts and rules. This file is the current state and the to-do list for the next session (planned for Sunday, when Avize's weekly usage resets). Start by running `git pull` in the repo clone.
 
 ## 1. Where things stand
 
-**Desktop: `0.1.0-beta.74` is released on GitHub as Latest.**
+**Desktop: `0.1.0-beta.75` is released on GitHub as Latest (2026-12-06).** It brings the animated reactor (same as the phone) with a click pulse. Assets: `Lotus.Beta.exe`, `Lotus.Beta.zip` (Windows workflow, passed), `Lotus.Beta.Mac.zip`, `Lotus.Beta.Mac.dmg` (Mac app rebuilt from beta.75; checked its version before upload). Account email links work again (see E).
 
 The redesign is finished: five phases, all shipped.
 
@@ -53,10 +53,7 @@ Account sync was tested live between the phone code and the desktop code on 2026
 
 Done on 2026-12-06 and removed from this list: the beta.74 Windows build check, the Android build, the iPhone Duo test, the Android fold/flip test, and the desktop reactor port (code only, see A). Results are in section 1.
 
-A. **Publish desktop beta.75 (waiting for Avize's OK).** The animated reactor with the click pulse is committed (4289c1d), and the version is bumped with a changelog entry. Tests pass (32 passed, 1 skipped).
-   - The Mac build is in `dist/`: `Lotus Beta Mac.zip` and `Lotus Beta.dmg`. Rebuilt on 2026-12-06 15:21 after a stale beta.74 `.app` was found inside the first zip: `build_beta_zip.py --mac` only packages the existing `dist/Lotus Beta.app`, so always run `pyinstaller --clean --noconfirm scripts/lotus_beta_mac.spec` first, then check `CFBundleShortVersionString`. Upload them as `Lotus.Beta.Mac.zip` and `Lotus.Beta.Mac.dmg`.
-   - Publishing the release needs Avize's yes: tag `v0.1.0-beta.75`, `--latest`, never a prerelease. Then the Windows workflow builds and attaches the exe and zip.
-   - On the Mac, let the in-app updater install it. That also checks the `ditto` fix in a real update.
+A. **Done 2026-12-06:** beta.75 published (see section 1). Still to check: on the Mac, let the in-app updater install beta.75 over the beta.74 copy on the Desktop. That also checks the `ditto` fix in a real update.
 
 B. **Two mobile layout fixes found by the foldable tests (waiting for Avize's OK; then bump mobile to beta.19 and rebuild).**
    - **Ask title has no margin.** In `mobile/src/App.tsx` (`askScreen`), the `Header` sits outside the padded scroll view that the other tabs use. So "Ask / Cybersecurity assistant" touches the left edge, and the top edge when there's no notch inset. Seen on the iPhone Duo (open and closed) and on the Android Fold. Fix: wrap the Header in the same padding as `styles.pad` (16).
