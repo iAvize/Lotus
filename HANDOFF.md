@@ -61,6 +61,7 @@ A. **Publish desktop beta.75 (waiting for Avize's OK).** The animated reactor wi
 B. **Two mobile layout fixes found by the foldable tests (waiting for Avize's OK; then bump mobile to beta.19 and rebuild).**
    - **Ask title has no margin.** In `mobile/src/App.tsx` (`askScreen`), the `Header` sits outside the padded scroll view that the other tabs use. So "Ask / Cybersecurity assistant" touches the left edge, and the top edge when there's no notch inset. Seen on the iPhone Duo (open and closed) and on the Android Fold. Fix: wrap the Header in the same padding as `styles.pad` (16).
    - **Android: the gesture bar covers the tab bar.** On Android 15+ the app draws edge to edge, and the bottom tab bar doesn't add the bottom inset. The system handle sits over the "Scan" label. Seen on the Fold (open and closed) and on the Flip. Fix: pad the tab bar by the bottom safe-area inset (`react-native-safe-area-context`).
+   - Already in the source for beta.19: the phone reactor now pulses on tap, like the desktop's click pulse (`Reactor` in `mobile/src/ui.tsx`).
    - Not a bug, possible polish: on the unfolded Duo/Fold, cards and buttons stretch across the full width. A max content width or two columns would look better.
 
 C. **Sync the Windows copies (on the PC).** It can't be done from the Mac. Do it after A, so the copies get beta.75.
@@ -98,8 +99,12 @@ E. **Fix the account email links (verify email, and check password reset too).**
      - Only the public-facing name changes. The project ID `lotus-updates`, its URLs (`lotus-updates.firebaseapp.com`, `lotus-updates.web.app`) and the OTA hosting stay exactly as they are. The ID can't change anyway, and the apps depend on it.
      - Afterwards, check Authentication → Templates. The verify-email and password-reset templates should both show "Lotus" as the sender name and in the body. Edit the templates if they still say lotus-updates.
      - Confirm it with the throwaway-account test above.
-   - **Status 2026-12-06:** not started. The Firebase console needs Avize's Google sign-in in the browser. Reading the auth config from the terminal with the Firebase CLI login was blocked by Claude's safety check. Step 1 is a console check.
-   - **Warning for step 2:** a hosting deploy replaces the whole `lotus-updates.web.app` site. The local copy of the OTA site (`/tmp/lotus-fb`) is gone, so deploying only the action page would wipe the phones' OTA files. Before step 2, rebuild the site with `ota_publish.sh` for both platforms, or add the page to that script, so the OTA files ship in the same deploy.
+   - **Status 2026-12-06 (done so far):**
+     - Public-facing name and the email sender name are now `Lotus`.
+     - Step 2's page is built and live on its **own** Hosting site, so the OTA site is never touched: `cloud/auth-site/` (commit 7f7c8e1) deploys to `https://lotus-account.web.app` (site `lotus-account` in project `lotus-updates`). Deploy: `cd cloud/auth-site && npx firebase-tools deploy --only hosting:lotus-account --project lotus-updates`. It handles `verifyEmail`, `resetPassword` and `recoverEmail`.
+     - `lotus-account.web.app` is added to Authentication → Settings → Authorized domains.
+   - **Still open:** pointing the emails at the page. Authentication → Templates → "Customize action URL" → `https://lotus-account.web.app/` fails to save in the console every time ("An error occurred updating action URL"). Options: retry the console later, or set `notification.sendEmail.callbackUri` through the Identity Toolkit admin API (`projects/lotus-updates/config`), which needs Avize's OK to use his Firebase CLI login. Then run the step 3 test. "Forgot password?" for the test is on the Account page sign-in form (desktop) and the sign-in screen (phone); it only shows while signed out.
+   - **Never** deploy the OTA site (`ota_publish.sh`, site `lotus-updates`) without rebuilding both platforms' bundles first: `/tmp/lotus-fb` is gone, so a deploy would wipe the other platform's OTA files.
 
 F. Optional: refresh the 3 Expo packages that are one patch behind (`npx expo install --check`). This changes native modules, so do it together with the B rebuild.
 

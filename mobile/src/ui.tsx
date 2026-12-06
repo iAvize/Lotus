@@ -68,10 +68,18 @@ export function Row({ children, style }: { children: React.ReactNode; style?: St
   return <View style={[{ flexDirection: "row", flexWrap: "wrap", gap: 8 }, style]}>{children}</View>;
 }
 
-/** Lotus's reactor: a glowing core inside counter-rotating partial rings. */
+/** Lotus's reactor: a glowing core inside counter-rotating partial rings.
+ *  Tapping it fires a short pulse (same as the desktop reactor); every tap
+ *  restarts it, so rapid taps always respond. */
 export function Reactor({ C, size = 120, label }: { C: Palette; size?: number; label?: string }) {
   const spin = useRef(new Animated.Value(0)).current;
   const pulse = useRef(new Animated.Value(0)).current;
+  const tap = useRef(new Animated.Value(0)).current;
+  const onTap = () => {
+    tap.stopAnimation();
+    tap.setValue(0);
+    Animated.timing(tap, { toValue: 1, duration: 380, easing: Easing.linear, useNativeDriver: true }).start();
+  };
   useEffect(() => {
     const a = Animated.loop(Animated.timing(spin, { toValue: 1, duration: 9000, easing: Easing.linear, useNativeDriver: true }));
     const b = Animated.loop(Animated.sequence([
@@ -84,14 +92,18 @@ export function Reactor({ C, size = 120, label }: { C: Palette; size?: number; l
   }, [spin, pulse]);
   const cw = spin.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "360deg"] });
   const ccw = spin.interpolate({ inputRange: [0, 1], outputRange: ["360deg", "0deg"] });
-  const scale = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1.06] });
+  // Tap pulse: a quick overshoot that settles back (desktop: click_bump), plus a white flash.
+  const bump = tap.interpolate({ inputRange: [0, 0.3, 0.6, 1], outputRange: [0, 0.2, 0.08, 0] });
+  const flash = tap.interpolate({ inputRange: [0, 0.2, 1], outputRange: [0, 0.6, 0] });
+  const scale = Animated.add(pulse.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1.06] }), bump);
   const ring = (d: number, w: number, color: string, rot: Animated.AnimatedInterpolation<string>, sides: Partial<ViewStyle>) => (
     <Animated.View style={{ position: "absolute", width: d, height: d, borderRadius: d / 2, borderWidth: w, borderColor: "transparent",
       ...sides, transform: [{ rotate: rot }] } as any} />
   );
   const core = size * 0.34;
   return (
-    <View style={{ width: size, height: size, alignItems: "center", justifyContent: "center" }} accessibilityLabel="Lotus reactor">
+    <Pressable onPress={onTap} style={{ width: size, height: size, alignItems: "center", justifyContent: "center" }}
+      accessibilityLabel="Lotus reactor" accessibilityRole="button" accessibilityHint="Tap for a pulse">
       <View style={{ position: "absolute", width: size, height: size, borderRadius: size / 2, borderWidth: 1, borderColor: C.border }} />
       {ring(size * 0.92, 2, C.glow, cw, { borderTopColor: C.glow, borderRightColor: C.accentTo })}
       {ring(size * 0.72, 2, C.accentTo, ccw, { borderBottomColor: C.accentTo, borderLeftColor: C.glow })}
@@ -101,8 +113,9 @@ export function Reactor({ C, size = 120, label }: { C: Palette; size?: number; l
         <LinearGradient colors={[C.glow, C.accentTo, C.accentFrom]} style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
           {label ? <Text style={{ color: C.onAccent, fontWeight: "800", fontSize: core * 0.3 }}>{label}</Text> : null}
         </LinearGradient>
+        <Animated.View pointerEvents="none" style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: "#ffffff", opacity: flash }} />
       </Animated.View>
-    </View>
+    </Pressable>
   );
 }
 
