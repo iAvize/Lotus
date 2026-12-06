@@ -36,7 +36,13 @@ Account sync was tested live between the phone code and the desktop code on 2026
 - No over-the-air (OTA) update was published. The new runtime needs a native build anyway.
 - **iOS re-sign status (2026-12-04, by Devin):** re-signed and reinstalled beta.18 today — provisioning profile good to ~Dec 11. The weekly re-sign is automated on the Mac via launchd job `com.avize.lotus-ios-resign` (Wed + Sun 8pm) → `~/.local/bin/lotus-ios-resign.sh` → `rebuild_ios.sh`; logs at `~/Library/Logs/lotus-ios-resign.log`, iPhone Reminders at 7:30pm, failure notifications on the Mac. No manual resign needed on the Wed/Sun schedule unless a run fails.
 
-## 2. To do on Sunday (in this order)
+**Sunday 2026-12-06 results:**
+- **Desktop beta.75** (animated reactor matching the phone, click pulse) is committed and built for Mac but not published yet (see 2A).
+- **Android:** first build on the Mac worked (`expo prebuild -p android`, then `gradlew assembleRelease`). The APK is at `mobile/android/app/build/outputs/apk/release/app-release.apk`. `android/` is git-ignored, like `ios/`. Not yet installed on a real Android phone.
+- **iPhone Duo (simulator, iOS 27.2):** works closed, half-open and open. No black bars, and the app keeps its tab when the hinge moves. The prerequisites are fine: launch screen, iPad allows all four orientations, scene lifecycle, `UIRequiresFullScreen` false. Found the Ask-title issue (2B).
+- **Android Fold and Flip (emulators):** work unfolded, folded, half-open and on the flip. The app keeps its tab when folding. The portrait lock is ignored on the big screen, as expected, and the layout still holds. Found the gesture-bar overlap and the Ask title (2B). The fingerprint lock wasn't tested: the borrowed AVDs have no fingerprint, and the plan says not to change them.
+
+## 2. Still open from the Sunday list (2026-12-06)
 
 > **When this list is done, delete it (Avize's instruction).** As soon as every change and fix below is finished, tested and shipped, and every copy is synced (CLAUDE.md rule 5), remove this whole section 2 from HANDOFF.md so a later session doesn't take it for open work.
 > - Update section 1 ("Where things stand") with the results: the new versions and anything still open.
@@ -45,57 +51,33 @@ Account sync was tested live between the phone code and the desktop code on 2026
 >
 > If an item can't be finished, leave only that item here, with a note saying why.
 
-1. **Check the Windows build for beta.74.** Publishing a release starts `.github/workflows/windows-beta.yml` on its own. Confirm that run succeeded and that the `v0.1.0-beta.74` release has `Lotus.Beta.exe` and `Lotus.Beta.zip` (`gh release view v0.1.0-beta.74`).
-2. **Sync the Windows copies** (CLAUDE.md rule 5). Bring each folder up to `main`, leaving out `.venv`, `build`, `dist`, `memory`, `config`, `*.pyc` and secrets:
+Done on 2026-12-06 and removed from this list: the beta.74 Windows build check, the Android build, the iPhone Duo test, the Android fold/flip test, and the desktop reactor port (code only, see A). Results are in section 1.
+
+A. **Publish desktop beta.75 (waiting for Avize's OK).** The animated reactor with the click pulse is committed (4289c1d), and the version is bumped with a changelog entry. Tests pass (32 passed, 1 skipped).
+   - The Mac build is in `dist/`: `Lotus Beta Mac.zip` and `Lotus Beta.dmg`. Upload them as `Lotus.Beta.Mac.zip` and `Lotus.Beta.Mac.dmg`.
+   - Publishing the release needs Avize's yes: tag `v0.1.0-beta.75`, `--latest`, never a prerelease. Then the Windows workflow builds and attaches the exe and zip.
+   - On the Mac, let the in-app updater install it. That also checks the `ditto` fix in a real update.
+
+B. **Two mobile layout fixes found by the foldable tests (waiting for Avize's OK; then bump mobile to beta.19 and rebuild).**
+   - **Ask title has no margin.** In `mobile/src/App.tsx` (`askScreen`), the `Header` sits outside the padded scroll view that the other tabs use. So "Ask / Cybersecurity assistant" touches the left edge, and the top edge when there's no notch inset. Seen on the iPhone Duo (open and closed) and on the Android Fold. Fix: wrap the Header in the same padding as `styles.pad` (16).
+   - **Android: the gesture bar covers the tab bar.** On Android 15+ the app draws edge to edge, and the bottom tab bar doesn't add the bottom inset. The system handle sits over the "Scan" label. Seen on the Fold (open and closed) and on the Flip. Fix: pad the tab bar by the bottom safe-area inset (`react-native-safe-area-context`).
+   - Not a bug, possible polish: on the unfolded Duo/Fold, cards and buttons stretch across the full width. A max content width or two columns would look better.
+
+C. **Sync the Windows copies (on the PC).** It can't be done from the Mac. Do it after A, so the copies get beta.75.
    - `C:\Users\akaAv\Lotus Source`
    - `C:\Users\akaAv\Lotus Beta`
    - `C:\Users\akaAv\Downloads\Lotus Source`
    - `C:\Users\akaAv\Downloads\Lotus Beta`
 
    Then run `pip install -r requirements.txt`. The PyObjC line only installs on macOS, so Windows skips it.
-3. **Trusted-developers source zip.** Releases beta.72 to beta.74 are missing `Lotus.Source.Trusted.Developers.zip` (beta.71 had it). Build it with `python scripts/build_trusted_source.py` and upload it to the latest release.
-4. **Android rebuild of the mobile app.** This Mac has never built Android: there is no `android/` folder yet, and the Android SDK and Java are present but untested. Steps:
-   - `npx expo prebuild -p android`
-   - Build a release APK or AAB with the bumped `versionCode` 3.
-   - Install it on a device or emulator and check the fingerprint lock.
 
-   Expect a few rounds of setup fixes. Node 22 is at `~/.local/node22/bin` on the Mac.
-5. **iPhone Duo design test of the mobile app (on the Mac, not the PC: it needs Xcode).** Repeat the phase 5 simulator checks on the foldable iPhone Duo.
-   - Ready on the Mac: the simulator "iPhone Duo" (UDID `4CAF5FF2-F72A-4125-AED2-5FC28618239F`, iOS 27.2).
-   - The current build already allows it: `UIRequiresFullScreen` is false and no screen reads `Dimensions.get` (that would freeze the layout at launch).
-   - `app.json` locks the app to portrait. If the open (unfolded) screen shows black bars or a letterboxed layout, that lock is the first thing to look at. Change it only if Avize agrees.
-   - Claude: follow the `app-resizability` skill. Use the simulator tool's `set_posture` for each of the three postures: closed (outer screen), half_open and open (inner screen). In each posture, check every tab (Home, Ask, Scan, Privacy, More) and the lock screen, and take a screenshot.
-   - Things to check:
-     - nothing is cut off or stretched;
-     - the bottom tab bar and the reactor stay centred;
-     - cards use the extra width on the inner screen;
-     - the app keeps its state when the hinge moves.
-   - Put the hinge back to closed when done. Report the findings before fixing anything.
-6. **Android fold and flip design test (on the Mac, after the Android build in step 4).** Do the same checks as step 5 on Android foldables.
-   - Emulators already on the Mac, both on Android 37 with Play Store and a hinge sensor:
-     - `FlexFit_Fold`: Pixel 9 Pro Fold profile, a book-style fold.
-     - `FlexFit_Flip`: 6.7in Foldable profile, a clamshell flip.
+D. **Trusted-developers source zip (blocked).** `scripts/build_trusted_source.py` needs two things:
+   - `LOTUS_SOURCE_ZIP_PASSWORD` set in the environment (Avize's password, never in chat or files);
+   - `dist/Lotus Beta.exe`.
 
-     They were made for another project. Use them as they are and don't change their settings. If a change is needed, clone a new AVD instead.
-   - Start one with `~/Library/Android/sdk/emulator/emulator -avd FlexFit_Fold`, then install with `adb install <apk>`.
-   - Fold and unfold with the emulator's side toolbar (the fold buttons) or `adb emu fold` / `adb emu unfold`.
-   - Java is not on PATH. For Gradle, set `export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr"`.
-   - **Main risk:** `app.json` locks the app to portrait. Android 16 and later ignore orientation locks on large screens (the unfolded Fold) for apps that target the new SDK. So on the inner screen, Lotus can show up in landscape whatever the lock says. Check that every tab still lays out in landscape.
-   - **Fold, folded and unfolded:**
-     - every tab and the lock screen;
-     - rotate while unfolded;
-     - the app keeps its state when folding or unfolding;
-     - cards use the extra width;
-     - the bottom tab bar stays reachable.
-   - **Flip:**
-     - Main screen, open: every tab and the lock screen.
-     - Half-open: the app must stay usable and not freeze.
-     - Closed: the cover screen. Android may only show the app there if the user allows it. Note what it does rather than forcing it.
-   - On both:
-     - the fingerprint lock works (the emulator's Extended controls → Fingerprint → Touch sensor);
-     - the keyboard doesn't cover the Ask input (`softwareKeyboardLayoutMode` is `resize`).
-   - Take screenshots of each posture. Report findings before fixing anything.
-7. **Fix the account email links (verify email, and check password reset too).** The "verify your email" email that Lotus sends at sign-up opens `https://lotus-updates.firebaseapp.com/__/auth/action?mode=verifyEmail&oobCode=…&apiKey=&lang=en`. The page fails with "Error encountered: the selected page mode is invalid".
+   Do it on the PC after A: the Windows build makes the beta.75 exe there. Then `pip install pyzipper`, run the script, and upload the zip to the latest release.
+
+E. **Fix the account email links (verify email, and check password reset too).** The "verify your email" email that Lotus sends at sign-up opens `https://lotus-updates.firebaseapp.com/__/auth/action?mode=verifyEmail&oobCode=…&apiKey=&lang=en`. The page fails with "Error encountered: the selected page mode is invalid".
    - **Cause:** the link's `apiKey=` is empty, and Firebase's built-in action page needs it. Both `lotus/account.py` and `mobile/src/cloud.ts` send the email with `sendOobCode` (`VERIFY_EMAIL`, and `PASSWORD_RESET` for "forgot password"). Firebase builds the link, not Lotus, so the code is fine. The project's own settings leave the key out.
    - **Step 1, check:** open the Firebase console for `lotus-updates`.
      - Look at Project settings → General → "Web API Key". The web app "Lotus Desktop" exists.
@@ -116,16 +98,10 @@ Account sync was tested live between the phone code and the desktop code on 2026
      - Only the public-facing name changes. The project ID `lotus-updates`, its URLs (`lotus-updates.firebaseapp.com`, `lotus-updates.web.app`) and the OTA hosting stay exactly as they are. The ID can't change anyway, and the apps depend on it.
      - Afterwards, check Authentication → Templates. The verify-email and password-reset templates should both show "Lotus" as the sender name and in the body. Edit the templates if they still say lotus-updates.
      - Confirm it with the throwaway-account test above.
-8. Optional: refresh the 3 Expo packages that are one patch behind (`npx expo install --check`).
-9. **Port the mobile animated reactor logo to desktop (Avize request 2026-12-04).** The mobile app's reactor is the design piece that makes Lotus feel alive — bring the same look to the desktop app.
-   - **Source of truth:** `mobile/src/ui.tsx` → `Reactor` (~line 71). Design: a glowing gradient core inside counter-rotating partial rings (three rings — two spin clockwise, one counter-clockwise) plus a slow breathing pulse on the core. It recolors per accent palette.
-   - **Desktop targets:**
-     - `lotus/ui/shell.py` → `BrandMark` — currently a *static* mini reactor in the sidebar. Replace with an animated version at the same ~34px size.
-     - `lotus/ui/widgets.py` → `ReactorWidget` — the bigger one on splash/lock/onboarding (~120–220px). Upgrade it to the same mobile design so all platforms match.
-   - **PyQt6 approach:** `QTimer`-driven `paintEvent` (the existing widgets already do this). Rings = partial arcs via `QPainter.drawArc` / rotated pens — NOT full ellipses, the mobile look is segmented arcs with gaps. Core = `QRadialGradient` or `QLinearGradient` (glow → accentTo → accentFrom), pulsing scale ~0.92→1.06.
-   - **Colors:** map mobile `C.glow` / `C.accentFrom` / `C.accentTo` / `C.onAccent` to `theme.py` `ACCENTS` entries — all six accent palettes must recolor it on theme switch, no hard-coded colours (CLAUDE.md rule 7).
-   - **Click pulse (the fun part, Avize's words: "a cheeky little pulse on click whenever users click the reactor logo for any reason"):** make `BrandMark` (and `ReactorWidget` where it sits in an interactive spot) clickable. Any click fires a one-shot pulse — a quick overshooting scale/brightness bump that settles back — on top of the ambient animation. Keep it subtle and playful, ~300–400ms ease-out. It should fire on *every* click, not be rate-limited into uselessness.
-   - Verify on both Windows and macOS builds; check `python scripts/check.py` and the UI smoke test.
+   - **Status 2026-12-06:** not started. The Firebase console needs Avize's Google sign-in in the browser. Reading the auth config from the terminal with the Firebase CLI login was blocked by Claude's safety check. Step 1 is a console check.
+   - **Warning for step 2:** a hosting deploy replaces the whole `lotus-updates.web.app` site. The local copy of the OTA site (`/tmp/lotus-fb`) is gone, so deploying only the action page would wipe the phones' OTA files. Before step 2, rebuild the site with `ota_publish.sh` for both platforms, or add the page to that script, so the OTA files ship in the same deploy.
+
+F. Optional: refresh the 3 Expo packages that are one patch behind (`npx expo install --check`). This changes native modules, so do it together with the B rebuild.
 
 ## 3. Things to know
 
@@ -135,6 +111,13 @@ Account sync was tested live between the phone code and the desktop code on 2026
   - Run `pod install` with `LANG=en_US.UTF-8`, or CocoaPods crashes.
   - `rebuild_ios.sh` picks the connected iPhone, waits for pairing (unlock the phone at plug-in), retries install, and re-points `EXUpdatesURL` to `ios-manifest.json`.
   - The weekly re-sign is automated (launchd, see section 1). After any `expo prebuild`/native change, run `rebuild_ios.sh` manually or wait for the next run.
+- **Android build (Mac):**
+  - Run `export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home" ANDROID_HOME=~/Library/Android/sdk`. Without `/Contents/Home`, Gradle refuses the path.
+  - Then run `cd mobile && npx expo prebuild -p android`, followed by `cd android && ./gradlew assembleRelease`.
+  - Emulators `FlexFit_Fold` / `FlexFit_Flip` (borrowed, don't modify):
+    - fold with `adb emu fold` / `unfold`, or `adb emu posture 1|2|3`;
+    - `uiautomator dump` hangs because the reactor never lets the UI go idle, so tap by coordinates;
+    - when folded, take screenshots with `adb emu screenrecord screenshot <dir>`, because `adb screencap` returns black.
 - **Firebase:**
   - Project `lotus-updates`, Firestore in nam5.
   - Rules are in `cloud/firestore.rules`.
