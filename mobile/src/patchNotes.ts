@@ -6,6 +6,13 @@ export type PatchNote = {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: "0.1.0-beta.21",
+    date: "2026-12-06",
+    notes: [
+      "Under the hood: updated the app framework (Expo) and its update, file and developer components to their latest fixes",
+    ],
+  },
+  {
     version: "0.1.0-beta.20",
     date: "2026-12-06",
     notes: [
