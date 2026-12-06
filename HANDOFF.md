@@ -110,7 +110,7 @@ E. **Fix the account email links (verify email, and check password reset too).**
 
 F. **Done 2026-12-06: Expo packages updated** (commit a957882): expo 58.1.1, expo-dev-client 58.0.22, expo-file-system 58.0.16, expo-updates 58.0.23 (expo itself had also fallen behind by then). Native change, so mobile is now **beta.21, runtime `0.1.0-beta.10`** (iOS build 8, Android versionCode 5); OTA published for both at runtime beta.10.
    - iPhone: reinstalled from `~/Lotus Source` (synced + `pod install` there first) → `0.1.0-beta.10` build 8, launches and stays running.
-   - **Galaxy: still on beta.9 (versionCode 4).** The beta.10 APK is built at `mobile/android/app/build/outputs/apk/release/app-release.apk`; plug the Galaxy in and `adb install -r` it. Until then it ignores OTAs (runtime mismatch).
+   - Galaxy: beta.10 APK (versionCode 5) installed with `adb install -r`, data kept; launches and More shows `v0.1.0-beta.21`. (If adb shows it as `unauthorized` even with USB debugging on, `adb kill-server` and reconnect.)
 
 ## 3. Things to know
 
