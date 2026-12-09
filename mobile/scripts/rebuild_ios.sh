@@ -33,18 +33,56 @@ plutil -replace EXUpdatesURL -string \
   ios/LotusBeta/Supporting/Expo.plist
 
 BUILD_DIR=/tmp/lotus_ios_build
-xcodebuild -workspace ios/LotusBeta.xcworkspace \
-  -scheme LotusBeta -configuration Release \
-  -destination "platform=iOS,id=$UDID" \
-  -derivedDataPath "$BUILD_DIR" \
-  -allowProvisioningUpdates build
+APP="$BUILD_DIR/Build/Products/Release-iphoneos/LotusBeta.app"
+build() {
+  xcodebuild -workspace ios/LotusBeta.xcworkspace \
+    -scheme LotusBeta -configuration Release \
+    -destination "platform=iOS,id=$UDID" \
+    -derivedDataPath "$BUILD_DIR" \
+    -allowProvisioningUpdates build
+}
+# Hours until the provisioning profile signed into the built app expires.
+profile_hours_left() {
+  security cms -D -i "$APP/embedded.mobileprovision" 2>/dev/null | python3 -c '
+import plistlib, sys
+from datetime import datetime, timezone
+exp = plistlib.loads(sys.stdin.buffer.read())["ExpirationDate"].replace(tzinfo=timezone.utc)
+print(int((exp - datetime.now(timezone.utc)).total_seconds() // 3600))'
+}
+
+build
+
+# Xcode reuses its cached free-account profile until it expires, so a re-sign
+# can come out with the old expiry (hours away). If under a day is left, move
+# the cached Lotus profiles aside (kept, not deleted) and build once more so
+# Xcode fetches a fresh 7-day profile.
+MIN_HOURS=24
+HOURS=$(profile_hours_left || echo -1)
+echo "Provisioning profile: ${HOURS}h left"
+if [ "$HOURS" -lt "$MIN_HOURS" ]; then
+  PROFILES="$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
+  OLD="$HOME/Library/Caches/lotus-ios-resign/old-profiles/$(date +%Y%m%d-%H%M%S)"
+  mkdir -p "$OLD"
+  for f in "$PROFILES"/*.mobileprovision; do
+    [ -f "$f" ] || continue
+    case "$(security cms -D -i "$f" 2>/dev/null)" in
+      *com.avize.lotus.beta*) mv "$f" "$OLD/" ;;
+    esac
+  done
+  echo "Under ${MIN_HOURS}h: moved cached Lotus profiles to $OLD, re-signing for a fresh one"
+  build
+  HOURS=$(profile_hours_left || echo -1)
+  echo "Provisioning profile after refresh: ${HOURS}h left"
+  if [ "$HOURS" -lt "$MIN_HOURS" ]; then
+    echo "Still under ${MIN_HOURS}h after refresh — installing anyway; check Xcode → Settings → Accounts." >&2
+  fi
+fi
 
 # devicectl install can fail transiently (CoreDeviceError 3002) — retry a few
 # times before giving up.
 INSTALLED=0
 for i in 1 2 3; do
-  if xcrun devicectl device install app --device "$UDID" \
-      "$BUILD_DIR/Build/Products/Release-iphoneos/LotusBeta.app"; then
+  if xcrun devicectl device install app --device "$UDID" "$APP"; then
     INSTALLED=1; break
   fi
   echo "install attempt $i failed — retrying in 15s"
