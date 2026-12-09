@@ -34,7 +34,7 @@ Account sync was tested live between the phone code and the desktop code on 2026
   - memories come down from desktop read-only.
 - Installed on Avize's iPhone through `mobile/scripts/rebuild_ios.sh`.
 - No over-the-air (OTA) update was published. The new runtime needs a native build anyway.
-- **iOS re-sign status (2026-12-04, by Devin):** re-signed and reinstalled beta.18 today — provisioning profile good to ~Dec 11. The weekly re-sign is automated on the Mac via launchd job `com.avize.lotus-ios-resign` (Wed + Sun 8pm) → `~/.local/bin/lotus-ios-resign.sh` → `rebuild_ios.sh`; logs at `~/Library/Logs/lotus-ios-resign.log`, iPhone Reminders at 7:30pm, failure notifications on the Mac. No manual resign needed on the Wed/Sun schedule unless a run fails.
+- **iOS re-sign status (2026-12-09):** re-signed and reinstalled `0.1.0-beta.10` (build 8, app beta.21) from `~/Lotus Source`; new provisioning profile good to **2026-12-16 6:33 PM EST**. Xcode reuses a cached profile until it expires, so a re-sign can leave the expiry unchanged: if `security cms -D -i <app>/embedded.mobileprovision` shows an expiry within a day, move the cached profile out of `~/Library/Developer/Xcode/UserData/Provisioning Profiles/` and re-run (that's how the 12-09 run got a fresh one). The weekly re-sign is automated on the Mac via launchd job `com.avize.lotus-ios-resign` (Wed + Sun 8pm) → `~/.local/bin/lotus-ios-resign.sh` → `~/Lotus Source/mobile/scripts/rebuild_ios.sh`; logs at `~/Library/Logs/lotus-ios-resign.log`, iPhone Reminders at 7:30pm, failure notifications on the Mac.
 
 **Sunday 2026-12-06 results:**
 - **Desktop beta.75** (animated reactor matching the phone, click pulse) is committed and built for Mac but not published yet (see 2A).
