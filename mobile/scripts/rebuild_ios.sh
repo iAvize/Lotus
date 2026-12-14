@@ -53,10 +53,12 @@ print(int((exp - datetime.now(timezone.utc)).total_seconds() // 3600))'
 build
 
 # Xcode reuses its cached free-account profile until it expires, so a re-sign
-# can come out with the old expiry (hours away). If under a day is left, move
+# can come out with the old expiry. Runs are 3-4 days apart (Wed + Sun), so if
+# it wouldn't outlast the next run (96h) plus a few hours' margin, move
 # the cached Lotus profiles aside (kept, not deleted) and build once more so
 # Xcode fetches a fresh 7-day profile.
-MIN_HOURS=24
+MIN_HOURS=100
+REFRESH_FAILED=0
 HOURS=$(profile_hours_left || echo -1)
 echo "Provisioning profile: ${HOURS}h left"
 if [ "$HOURS" -lt "$MIN_HOURS" ]; then
@@ -70,7 +72,17 @@ if [ "$HOURS" -lt "$MIN_HOURS" ]; then
     esac
   done
   echo "Under ${MIN_HOURS}h: moved cached Lotus profiles to $OLD, re-signing for a fresh one"
-  build
+  if ! build; then
+    # Usually "No Accounts": Xcode's Apple ID session expired. Put the old
+    # profile back and install with it; the script still exits non-zero below.
+    echo "Refresh failed — restoring the previous profile" >&2
+    REFRESH_FAILED=1
+    mkdir -p "$PROFILES"
+    for f in "$OLD"/*.mobileprovision; do
+      [ -f "$f" ] && mv "$f" "$PROFILES/"
+    done
+    build
+  fi
   HOURS=$(profile_hours_left || echo -1)
   echo "Provisioning profile after refresh: ${HOURS}h left"
   if [ "$HOURS" -lt "$MIN_HOURS" ]; then
@@ -89,4 +101,8 @@ for i in 1 2 3; do
   sleep 15
 done
 [ "$INSTALLED" -eq 1 ] || { echo "Install failed after 3 attempts." >&2; exit 1; }
+if [ "$REFRESH_FAILED" -eq 1 ]; then
+  echo "Installed with the OLD profile (${HOURS}h left). No Accounts / no fresh profile: sign in again in Xcode → Settings → Accounts, then re-run." >&2
+  exit 1
+fi
 echo "Done — Lotus Beta updated on the iPhone."
