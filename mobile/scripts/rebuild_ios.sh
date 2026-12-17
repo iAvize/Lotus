@@ -5,8 +5,18 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
-UDID=$(xcrun devicectl list devices 2>/dev/null \
-  | grep -i iphone | grep -oE '[0-9A-F]{8}-[0-9A-F]{16}' | head -1)
+RETRY_WAIT="${RETRY_WAIT:-30}"   # seconds between retries (tests set 0)
+
+# The iPhone can drop off the list for a moment — look for ~5 min.
+UDID=""
+for i in $(seq 1 10); do
+  UDID=$(xcrun devicectl list devices 2>/dev/null \
+    | grep -i iphone | grep -oE '[0-9A-F]{8}-[0-9A-F]{16}' | head -1) || true
+  [ -n "$UDID" ] && break
+  [ "$i" -lt 10 ] || break
+  echo "iPhone not found (attempt $i of 10) — retrying in ${RETRY_WAIT}s"
+  sleep "$RETRY_WAIT"
+done
 if [ -z "$UDID" ]; then
   echo "No iPhone connected — plug it in and trust this Mac." >&2
   exit 1
@@ -34,12 +44,26 @@ plutil -replace EXUpdatesURL -string \
 
 BUILD_DIR=/tmp/lotus_ios_build
 APP="$BUILD_DIR/Build/Products/Release-iphoneos/LotusBeta.app"
-build() {
+BUILD_LOG=$(mktemp -t lotus-ios-build)
+trap 'rm -f "$BUILD_LOG"' EXIT
+build_once() {
   xcodebuild -workspace ios/LotusBeta.xcworkspace \
     -scheme LotusBeta -configuration Release \
     -destination "platform=iOS,id=$UDID" \
     -derivedDataPath "$BUILD_DIR" \
-    -allowProvisioningUpdates build
+    -allowProvisioningUpdates build 2>&1 | tee "$BUILD_LOG"
+}
+# Xcode errors that usually clear by themselves: the Apple ID session not
+# loaded yet, or the iPhone briefly missing. Anything else fails right away.
+TEMPORARY="No Accounts|Unable to find a destination|Timed out waiting for all destinations"
+build() {
+  local n
+  for n in 1 2 3; do
+    if build_once; then return 0; fi
+    if [ "$n" -eq 3 ] || ! grep -qaE "$TEMPORARY" "$BUILD_LOG"; then return 1; fi
+    echo "Build attempt $n of 3 hit a temporary Xcode error — retrying in ${RETRY_WAIT}s"
+    sleep "$RETRY_WAIT"
+  done
 }
 # Hours until the provisioning profile signed into the built app expires.
 profile_hours_left() {
